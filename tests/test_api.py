@@ -145,6 +145,17 @@ def test_forecast_kept_is_one_for_the_perfect_mode(client):
     assert np.allclose(perfect["kept"], 1.0)
 
 
+def test_forecast_serves_the_peak_margin_of_the_real_forecast_runs(client):
+    f = client.get("/api/forecast")
+    if f.status_code == 404:
+        pytest.skip("no forecast results")
+    rows = pd.DataFrame(f.json()["rows"])
+    real = rows[rows["mode"].isin(["rolling_lightgbm", "rolling_seasonal_naive"])]
+    assert f.json()["peak_margin"] == pytest.approx(real["peak_margin"].max())
+    perfect = rows[rows["mode"].isin(["perfect", "rolling_perfect"])]
+    assert np.allclose(perfect["peak_margin"], 0.0)
+
+
 def test_no_secrets_or_query_strings(client):
     text = client.get("/api/meta").text.lower()
     assert "api_key" not in text and "apikey" not in text

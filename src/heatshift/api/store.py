@@ -68,6 +68,7 @@ FORECAST_COLUMNS = [
     "forecast_weather",
     "forecast_carbon",
     "window_hours",
+    "peak_margin",
 ]
 HOURLY_COLUMNS = [
     "policy",

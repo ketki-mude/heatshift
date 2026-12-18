@@ -141,6 +141,8 @@ export interface KeptRow {
 }
 
 export interface Forecast extends Rows {
+  /** Extra latency headroom for the forecast busiest 5 minutes, real-forecast modes (D63). */
+  peak_margin: number | null;
   kept: KeptRow[];
   carbon_prices: number[];
   mode_names: Record<ModeId, string>;

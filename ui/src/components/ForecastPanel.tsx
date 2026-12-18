@@ -78,6 +78,14 @@ export function ForecastPanel({ meta, forecast, siteId, price }: Props) {
           forecasts, a traffic forecast and the latest day's grid carbon. Share of HeatShift's
           perfect-forecast facility-energy saving that is kept, at a carbon price of{" "}
           {carbonPrice(fcPrice)}.
+          {forecast.peak_margin !== null && forecast.peak_margin > 0 && (
+            <>
+              {" "}
+              With real forecasts the planner keeps +{Math.round(forecast.peak_margin * 100)}% extra
+              headroom for the forecast busiest 5 minutes, a safety margin for traffic peaks the
+              forecast misses.
+            </>
+          )}
           {worstMiss > perfectMiss && (
             <>
               {" "}

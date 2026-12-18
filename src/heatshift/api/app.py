@@ -30,6 +30,7 @@ from heatshift.api.store import ResultsStore, records
 from heatshift.experiments import common
 
 FORECAST_KEPT_METRICS = ("facility_kwh", "weighted_cost_usd")
+REAL_FORECAST_MODES = ("rolling_lightgbm", "rolling_seasonal_naive")
 
 
 def _origins() -> list[str]:
@@ -213,8 +214,12 @@ def create_app(results_dir: Path | None = None, ui_dir: Path | None = None) -> F
                 k.insert(0, "carbon_price_usd_per_t", price)
                 k.insert(0, "metric", metric)
                 kept.append(k)
+        real = fs[fs["mode"].isin(REAL_FORECAST_MODES)]
+        margin = real["peak_margin"].dropna() if "peak_margin" in real.columns else real.iloc[:0, 0]
         return {
             **_rows(fs),
+            # Extra headroom for the forecast busiest 5 minutes, real-forecast modes (D63).
+            "peak_margin": float(margin.max()) if len(margin) else None,
             "kept": records(pd.concat(kept, ignore_index=True)),
             "accuracy": [] if acc is None else records(acc),
             "mode_names": common.MODE_NAMES,
