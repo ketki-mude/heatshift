@@ -12,5 +12,6 @@ Each value has a comment that gives its source or marks it as an assumption.
 | `cooling.toml` | Cooling model: psychrometrics, air, evaporative, chiller, auxiliaries, UPS | engine (Phase 3) |
 | `simulation.toml` | Cluster, workload labels and load levels, latency targets, host power, planner penalties | engine (Phase 3) |
 | `economics.toml` | Carbon price and scenarios, water-stress weight | engine (Phase 3) |
+| `benchmark.toml` | Benchmark grid, default point, sensitivity runs, carbon-price sweep | experiments (Phase 4) |
 
 How the values are used: [docs/method.md](../docs/method.md).

@@ -1,0 +1,72 @@
+# Benchmark grid (Phase 4; `make benchmark`, heatshift.experiments.benchmark).
+# Every run uses the same traces, weather, prices and carbon for the analysis week (D41-D55).
+
+[grid]
+# Brief: three sites. Load levels and batch shares from config/simulation.toml (D43, brief).
+sites = ["phoenix", "the_dalles", "singapore"]
+peak_loads = [0.60, 0.80, 1.00]
+batch_shares = [0.30, 0.55]
+# D53: the power-exponent sweep of the placeholder GPU profile (throughput ~ power^p) is part of
+# the standard grid while no measured profile exists. When a measured profile is added, put its
+# id first and keep the placeholders as a sensitivity sweep.
+profiles = ["placeholder_p0.2", "placeholder_p0.3", "placeholder_p0.4"]
+
+[default]
+# The point that headline results and every sensitivity run use.
+peak_load = 0.80
+batch_share = 0.30
+profile = "placeholder_p0.4"   # D41: the default (placeholder) profile
+
+# Sensitivity runs at the default point, for every site unless `sites` is given.
+# Keys are Scenario fields (engine/scenario.py). Sources: docs/decisions.md.
+[sensitivity.a2_dew_point]
+label = "Dew-point limit 21 °C (ASHRAE A2)"
+decision = "D51"
+max_dew_point_c = 21.0
+
+[sensitivity.fixed_air_rule]
+label = "Fixed air-path rule (Phase 3)"
+decision = "D50"
+air_path = "fixed_rule"
+
+[sensitivity.host_idle_20]
+label = "Idle host power 20% of busy (SPEC)"
+decision = "D52"
+host_idle_share = 0.20
+
+[sensitivity.host_constant]
+label = "Constant host power"
+decision = "D52"
+host_idle_share = 1.0
+
+[sensitivity.water_stress_subbasin]
+label = "Singapore sub-basin water stress (0.0)"
+decision = "D33"
+sites = ["singapore"]
+water_stress_score = 0.0
+
+[sensitivity.carbon_epa_scc]
+label = "Carbon price $190/t (EPA 2023, what-if)"
+decision = "D11"
+carbon_price_usd_per_t = 190.0
+
+[sensitivity.dry_cooler]
+label = "Dry-cooler facility"
+decision = "D44"
+facility = "dry_cooler"
+
+[sensitivity.random_labels]
+label = "Random batch labels (D12 rule)"
+decision = "D42"
+labelling = "random"
+
+[sensitivity.average_load]
+label = "Average utilisation 65% (brief's load basis)"
+decision = "D43"
+load_basis = "average"
+load = 0.65
+
+[carbon_sweep]
+# What-if carbon prices (USD per tonne CO2) for the dashboard, at the default point. $0 is the
+# default (D11); $190 is the EPA 2023 social cost of carbon (what-if only, D48).
+prices = [0, 10, 25, 50, 100, 190, 300]

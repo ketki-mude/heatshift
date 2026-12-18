@@ -3,7 +3,7 @@
 # so a stub can never be mistaken for a real run.
 
 .DEFAULT_GOAL := help
-.PHONY: help install test lint fmt data profile benchmark dev clean
+.PHONY: help install test lint fmt data profile benchmark report dev clean
 
 UV ?= uv
 
@@ -30,8 +30,11 @@ data:  ## Download, clean and validate all data -> data/processed/*.parquet + da
 profile:  ## GPU power-cap x batch sweep on a GPU machine; ARGS="--model ... [--check-only]" (docs/profiling.md)
 	$(UV) run --extra profile python -m heatshift.profiler.run_profile $(ARGS)
 
-benchmark:  ## Run the policy benchmark grid and write results/ (Phase 4)
-	@echo "make benchmark: not implemented yet (Phase 4)" >&2; exit 1
+benchmark:  ## Run the benchmark grid -> results/, RESULTS.md, README results (needs make data)
+	$(UV) run python -m heatshift.experiments.benchmark $(ARGS)
+
+report:  ## Rebuild figures, RESULTS.md and the README results from results/ (no data needed)
+	$(UV) run python -m heatshift.experiments.benchmark --report-only
 
 dev:  ## Run the API and UI dev servers (Phase 6)
 	@echo "make dev: not implemented yet (Phase 6)" >&2; exit 1
