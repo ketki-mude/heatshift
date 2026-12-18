@@ -5,7 +5,8 @@
 
 The model's figures are hourly means at a constant IT load (every hour counts the same), from
 the hourly weather of each site, for the analysis week and for the whole data window (late May
-to July 2024). They describe the cooling model only: no workload, planner or policy.
+to July 2024). They describe the cooling model only: no workload, planner or policy. The air
+path is chosen by cost (D50), so each site's tariff and weighted water price are used too.
 
 Published figures (in docs/method.md, with sources) are annual fleet averages, so they are not
 like-for-like: a summer window at hot sites should come out worse than a year across a fleet.
@@ -22,6 +23,7 @@ import pandas as pd
 
 from heatshift import config
 from heatshift.engine.cooling import FACILITY_TYPES, CoolingParams, hourly_cooling
+from heatshift.engine.inputs import Economics
 from heatshift.paths import REPO_ROOT, db_path
 
 START = (
@@ -33,8 +35,11 @@ END = "<!-- SANITY:END -->"
 
 def _weather() -> pd.DataFrame:
     query = """
-        SELECT w.site_id, s.name, w.ts_local, w.temp_c, w.rh_pct
-        FROM weather w JOIN sites s USING (site_id)
+        SELECT w.site_id, s.name, w.ts_local, w.temp_c, w.rh_pct, p.price_usd_per_kwh,
+               s.water_price_usd_per_m3, s.water_stress_score
+        FROM weather w
+        JOIN sites s USING (site_id)
+        JOIN prices p USING (site_id, ts_utc)
         ORDER BY w.site_id, w.ts_local
     """
     with duckdb.connect(str(db_path()), read_only=True) as con:
@@ -44,6 +49,7 @@ def _weather() -> pd.DataFrame:
 def model_table() -> pd.DataFrame:
     """Mean PUE and WUE of the cooling model per site and facility type."""
     cfg = config.load("cooling")
+    econ = Economics.from_config(config.load("economics"))
     window = config.load_window()
     start = pd.Timestamp(window.analysis_start)
     week_end = start + pd.Timedelta(days=window.analysis_days)
@@ -54,8 +60,19 @@ def model_table() -> pd.DataFrame:
         df = weather[weather["site_id"] == site_id]
         ts = pd.to_datetime(df["ts_local"]).to_numpy()
         week = (ts >= start.to_datetime64()) & (ts < week_end.to_datetime64())
+        water = (
+            df["water_price_usd_per_m3"].iloc[0]
+            / 1000.0
+            * econ.stress_weight(df["water_stress_score"].iloc[0])
+        )
         for facility in FACILITY_TYPES:
-            c = hourly_cooling(df["temp_c"], df["rh_pct"], CoolingParams.from_config(cfg, facility))
+            c = hourly_cooling(
+                df["temp_c"],
+                df["rh_pct"],
+                CoolingParams.from_config(cfg, facility),
+                price_usd_per_kwh=df["price_usd_per_kwh"].to_numpy(),
+                water_usd_per_l=water,
+            )
             rows.append(
                 {
                     "site": df["name"].iloc[0],
@@ -84,8 +101,8 @@ def markdown(table: pd.DataFrame) -> str:
         )
     window = table["window"].iloc[0]
     note = (
-        f"\nSimulated cooling model at a constant IT load; week = analysis week, window = "
-        f"{window} (site-local)."
+        f"\nSimulated cooling model at a constant IT load, air path chosen by cost (D50); "
+        f"week = analysis week, window = {window} (site-local)."
     )
     return "\n".join(lines) + "\n" + note
 

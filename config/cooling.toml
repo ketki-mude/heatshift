@@ -32,6 +32,12 @@ latent_heat_kj_per_kg = 2429.8
 # "evaporative": air-side economiser + direct evaporative + chiller with cooling tower (brief).
 # "dry_cooler": air-side economiser + chiller rejecting heat through a dry cooler (no water).
 type = "evaporative"
+# Which air path runs each hour (D50): "cost" = the cheaper of outside air (with evaporation) and
+# full recirculation, at the hour's electricity price and the water price x stress weight (no
+# carbon, so the choice is the same for every policy). "fixed_rule" = the Phase 3 rule (outside
+# air whenever it is dry enough and, after evaporation, cooler than the return air), kept as a
+# sensitivity run.
+air_path = "cost"
 
 [air]
 # ASSUMPTION: supply-air setpoint inside the ASHRAE recommended range of 18-27 C
@@ -46,6 +52,9 @@ server_delta_t_k = 11
 # not push the supply air above it. The recommended range ends at 15 C DP; hyperscale sites
 # often run in the wider A2 envelope (LBNL 2024, Table 4.3). Not re-checked against the 5th ed.
 max_dew_point_c = 17
+# Sensitivity run (D50): the class A2 ALLOWABLE maximum dew point, 21 C (same ASHRAE TG table:
+# A2 "-12 C DP and 8% rh to 21 C DP and 80% rh").
+max_dew_point_c_a2 = 21
 
 [evaporative]
 # Saturation effectiveness of direct evaporative media. Brief: ~0.85. ASHRAE Handbook - HVAC

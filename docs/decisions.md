@@ -87,16 +87,29 @@ The method is written up in [method.md](method.md).
 ### Sensitivity runs agreed so far (to implement in Phase 4)
 
 - Singapore water stress: sub-basin score (0.0, "Low") instead of the country score (D33).
-- GPU power exponent: 0.2 and 0.3 instead of 0.4 (D35), while the profile is a placeholder.
+- GPU power exponent: 0.2 and 0.3 instead of 0.4 (D35). Part of the standard grid since D53.
 - Grid carbon: every result at both bounds (D34); claims use the less favourable one.
 - Carbon price: EPA social cost of carbon (D11).
 - Proposed in Phase 3: random batch labels (D12 rule, D42); the brief's average-utilisation
   load levels (D43); the dry-cooler facility (D44).
+- Phase 3 review: the A2 dew-point limit, 21 °C (D51); the `fixed_rule` air path (D50);
+  constant host power (D52).
 
 ### Phase 4 grid (as revised by D43)
 
-3 sites x peak load 0.6 / 0.8 / 1.0 x batch share 30% / 55% x 5 policies, every point on the
-same traces and inputs.
+3 sites x peak load 0.6 / 0.8 / 1.0 x batch share 30% / 55% x power exponent 0.2 / 0.3 / 0.4
+(D53) x 5 policies, every point on the same traces and inputs.
+
+## 2026-12-18: Phase 3 review answers
+
+Chosen by the project owner when approving Phase 3.
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D50 | Air path | **Revises D44.** Each hour the facility runs outside air (economiser plus as much direct evaporation as the limits allow) or recirculation (chiller only), whichever costs less at that hour's electricity price plus water x water price x stress weight, limited to what the facility has (no outside air above the dew-point limit; a dry-cooler site has no evaporation). Carbon is left out, so the choice is part of the facility, identical for every policy, and not a HeatShift knob. The Phase 3 rule (outside air whenever it lowers the chiller's load) stays as the `fixed_rule` sensitivity run. Within the outside-air path, maximum evaporation is always the cheaper setting (method.md section 4), so only the two paths are compared. |
+| D51 | Dew-point limit | 17 °C (ASHRAE A1 allowable) stays the default; 21 °C (A2 allowable) is a sensitivity run. |
+| D53 | Provisional cap results | Every power-cap result is provisional until a measured GPU profile exists. Figures, RESULTS.md, the README and the UI say so, driven by the profile's `is_synthetic` flag (`cap_results_provisional` in the results). RESULTS.md states, from computed numbers, how much of the saving comes from the placeholder curves. The power-exponent sweep (0.2, 0.3, 0.4) is part of the standard benchmark, not only a sensitivity run. |
+| D55 | Forecasts (Phase 5) | **Revises the brief.** No weather model is trained. Weather forecasts are real archived day-ahead forecasts from Open-Meteo's Previous Runs API (ECMWF IFS 0.25°, `previous_dayN` = issued 24 x N hours before the valid time), for the same sites and week. Electricity prices are known from the tariff (no forecast). Traffic: LightGBM against a seasonal-naive baseline; carbon: seasonal-naive baseline. The planner re-plans every hour (rolling horizon), and the results report how much of the perfect-forecast saving survives. |
 
 ## Deviations from the brief
 
@@ -130,16 +143,5 @@ same traces and inputs.
 
 Phase 3:
 
-- **Supply-air dew-point limit.** 17 °C (ASHRAE A1 allowable) stops direct evaporation after a
-  few kelvin in humid-hot hours (Phoenix in the July monsoon), so the chiller often runs alone.
-  Many hyperscale sites run in the wider A2 envelope (21 °C dew point). Keep A1 as the default
-  and add A2 as a sensitivity run?
-- **Air path chosen by cost?** The cooling model uses outside air whenever that lowers the
-  chiller's load (D44). In the hottest dry hours this saves electricity but evaporates more
-  water than recirculating. An option: pick, each hour, the cheaper of outside air and
-  recirculation at the planner's prices (electricity + water x stress weight). It stays linear.
 - **Host idle power.** Host power is the same busy or idle (D49) because no published idle
   figure was found. A lower idle figure would make leaving GPUs idle save more energy.
-- **The placeholder at low utilisation.** With peak-sized load (D43), average utilisation is
-  low, and the placeholder curves (throughput ~ power^0.4) make the lowest caps look
-  attractive for batch work. Measured curves may differ a lot at 150–200 W (D30).

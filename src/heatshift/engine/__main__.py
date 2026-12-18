@@ -37,6 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--facility", choices=["evaporative", "dry_cooler"])
     p.add_argument("--carbon-price", type=float, help="USD per tonne CO2 (default: config)")
     p.add_argument("--profile-id", help="gpu_profile variant (default: the default profile)")
+    p.add_argument("--air-path", choices=["cost", "fixed_rule"], help="default: config (cost)")
+    p.add_argument("--max-dew-point", type=float, help="supply dew-point limit, C (A2: 21)")
+    p.add_argument(
+        "--constant-host-power", action="store_true", help="host power the same busy or idle"
+    )
+    p.add_argument("--water-stress", type=float, help="override the site's Aqueduct score")
     args = p.parse_args(argv)
 
     r = scenario.run(
@@ -50,6 +56,10 @@ def main(argv: list[str] | None = None) -> int:
             facility=args.facility,
             profile_id=args.profile_id,
             policies=POLICIES,
+            air_path=args.air_path,
+            max_dew_point_c=args.max_dew_point,
+            constant_host_power=args.constant_host_power,
+            water_stress_score=args.water_stress,
         )
     )
     s = r.summary
@@ -58,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
         gpu_label = f"PLACEHOLDER (not measured): {gpu_label}"
     print("SIMULATED. Not measurements of a real data center.")
     print(f"GPU profile: {r.gpu.profile_id} - {gpu_label}")
+    if r.gpu.is_synthetic:
+        print("Power-cap results are PROVISIONAL until a measured GPU profile exists.")
     print(f"Batch labels: synthetic ({r.workload.labelling}), share {r.workload.batch_share:.3f}")
     print(
         f"Site {args.site}, load {args.load:g} ({args.load_basis}), full-power utilisation "

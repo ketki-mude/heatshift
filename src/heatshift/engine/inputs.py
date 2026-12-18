@@ -118,6 +118,11 @@ class Economics:
         )
 
 
+def weighted_water_usd_per_l(site: SiteInputs, econ: Economics) -> float:
+    """Water price x stress weight, USD per litre: what a litre of water costs the planner."""
+    return site.water_price_usd_per_m3 / 1000.0 * econ.stress_weight(site.water_stress_score)
+
+
 def cost_per_it_kwh(
     site: SiteInputs, pue: np.ndarray, wue_l_per_kwh: np.ndarray, econ: Economics
 ) -> np.ndarray:
@@ -130,9 +135,8 @@ def cost_per_it_kwh(
         if econ.planning_carbon_bound == "high"
         else site.carbon_low_kg_per_kwh
     )
-    water_usd_per_l = site.water_price_usd_per_m3 / 1000.0
     return (
         pue * site.price_usd_per_kwh
-        + wue_l_per_kwh * water_usd_per_l * econ.stress_weight(site.water_stress_score)
+        + wue_l_per_kwh * weighted_water_usd_per_l(site, econ)
         + pue * carbon / 1000.0 * econ.carbon_price_usd_per_t
     )

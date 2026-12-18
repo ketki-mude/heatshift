@@ -8,7 +8,7 @@ Every result is SIMULATED. While the GPU profile is the placeholder, every outpu
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import duckdb
@@ -19,7 +19,13 @@ from heatshift import config
 from heatshift.engine import cooling as cooling_mod
 from heatshift.engine import metrics, policies
 from heatshift.engine.gpu import GpuModel, build_gpu_model
-from heatshift.engine.inputs import Economics, SiteInputs, cost_per_it_kwh, load_site_inputs
+from heatshift.engine.inputs import (
+    Economics,
+    SiteInputs,
+    cost_per_it_kwh,
+    load_site_inputs,
+    weighted_water_usd_per_l,
+)
 from heatshift.engine.planner import Plan, PlannerSettings, plan_inputs
 from heatshift.engine.simulator import SimResult, simulate
 from heatshift.engine.workload import (
@@ -43,6 +49,11 @@ class Scenario:
     facility: str | None = None  # None: config default
     profile_id: str | None = None  # None: the default profile
     policies: tuple[str, ...] = policies.POLICIES
+    # Sensitivity switches (D50-D52); None / False = the config default.
+    air_path: str | None = None  # "cost" or "fixed_rule"
+    max_dew_point_c: float | None = None  # e.g. 21 for the ASHRAE A2 limit
+    constant_host_power: bool = False  # host power the same busy or idle (the Phase 3 rule)
+    water_stress_score: float | None = None  # override the site's Aqueduct score
 
 
 @dataclass
@@ -59,24 +70,28 @@ class ScenarioResult:
     hourly: pd.DataFrame  # one row per policy and hour
 
 
-@lru_cache(maxsize=4)
-def _requests(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    return load_requests(start, end)
-
-
+@lru_cache(maxsize=1)
 def _gpu_profile() -> pd.DataFrame:
     with duckdb.connect(str(db_path()), read_only=True) as con:
         return con.execute("SELECT * FROM gpu_profile").df()
 
 
-def load_gpu_model(sim_cfg: dict, profile_id: str | None = None) -> GpuModel:
+@lru_cache(maxsize=4)
+def _requests(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    return load_requests(start, end)
+
+
+def load_gpu_model(
+    sim_cfg: dict, profile_id: str | None = None, constant_host_power: bool = False
+) -> GpuModel:
     lat, srv, g = sim_cfg["latency"], sim_cfg["server"], sim_cfg["gpu"]
+    busy = srv["host_busy_w_per_gpu"]
     return build_gpu_model(
         _gpu_profile(),
         ttft_target_s=lat["ttft_target_s"],
         tpot_target_s=lat["tpot_target_s"],
-        host_busy_w=srv["host_busy_w_per_gpu"],
-        host_idle_w=srv["host_idle_w_per_gpu"],
+        host_busy_w=busy,
+        host_idle_w=busy if constant_host_power else srv["host_idle_w_per_gpu"],
         profile_id=profile_id or g["profile_id"] or None,
         model=g["model"],
     )
@@ -91,7 +106,7 @@ def run(sc: Scenario) -> ScenarioResult:
     n_gpus = int(sim_cfg["cluster"]["n_gpus"])
     w_cfg = sim_cfg["workload"]
 
-    gpu = load_gpu_model(sim_cfg, sc.profile_id)
+    gpu = load_gpu_model(sim_cfg, sc.profile_id, sc.constant_host_power)
     raw = build_workload(
         _requests(start, start + pd.Timedelta(hours=n_hours)),
         start=start,
@@ -107,9 +122,20 @@ def run(sc: Scenario) -> ScenarioResult:
     u_max = settings.max_interactive_utilisation
     workload = scale_load(raw, gpu, n_gpus, sc.load, sc.load_basis, u_max)
     site = load_site_inputs(sc.site_id, start, n_hours)
-    params = cooling_mod.CoolingParams.from_config(config.load("cooling"), sc.facility)
-    cool = cooling_mod.hourly_cooling(site.temp_c, site.rh_pct, params)
+    if sc.water_stress_score is not None:
+        label = f"sensitivity override ({sc.water_stress_score:g})"
+        site = replace(site, water_stress_score=sc.water_stress_score, water_stress_label=label)
     econ = Economics.from_config(config.load("economics"), sc.carbon_price_usd_per_t)
+    params = cooling_mod.CoolingParams.from_config(
+        config.load("cooling"), sc.facility, sc.air_path, sc.max_dew_point_c
+    )
+    cool = cooling_mod.hourly_cooling(
+        site.temp_c,
+        site.rh_pct,
+        params,
+        price_usd_per_kwh=site.price_usd_per_kwh,
+        water_usd_per_l=weighted_water_usd_per_l(site, econ),
+    )
     kappa = cost_per_it_kwh(site, cool["pue"].to_numpy(), cool["wue_l_per_kwh"].to_numpy(), econ)
 
     pi = plan_inputs(workload, gpu, n_gpus)
@@ -128,6 +154,12 @@ def run(sc: Scenario) -> ScenarioResult:
             "batch_share_achieved": workload.batch_share,
             "labelling": workload.labelling,
             "facility": params.facility,
+            "air_path": params.air_path,
+            "max_dew_point_c": params.max_dew_point_c,
+            "host_busy_w_per_gpu": gpu.host_busy_w,
+            "host_idle_w_per_gpu": gpu.host_idle_w,
+            "water_stress_score": site.water_stress_score,
+            "cap_results_provisional": gpu.is_synthetic,
             "carbon_price_usd_per_t": econ.carbon_price_usd_per_t,
             "planner_status": plans[name].status,
         }

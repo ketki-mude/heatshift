@@ -14,7 +14,12 @@ from heatshift import config
 from heatshift.engine import cooling, metrics, planner, policies, simulator
 from heatshift.engine import gpu as gpu_mod
 from heatshift.engine import workload as wl
-from heatshift.engine.inputs import Economics, SiteInputs, cost_per_it_kwh
+from heatshift.engine.inputs import (
+    Economics,
+    SiteInputs,
+    cost_per_it_kwh,
+    weighted_water_usd_per_l,
+)
 from heatshift.ingestion.gpu_profile import placeholder_profile
 
 N_GPUS, U_MAX, STEP_S, SPH = 4, 0.85, 300, 12
@@ -101,7 +106,11 @@ def case():
     w = wl.scale_load(synthetic_workload(), g, N_GPUS, 0.8, "peak", U_MAX)
     site = synthetic_site(w.hours)
     cool = cooling.hourly_cooling(
-        site.temp_c, site.rh_pct, cooling.CoolingParams.from_config(config.load("cooling"))
+        site.temp_c,
+        site.rh_pct,
+        cooling.CoolingParams.from_config(config.load("cooling")),
+        price_usd_per_kwh=site.price_usd_per_kwh,
+        water_usd_per_l=weighted_water_usd_per_l(site, ECON),
     )
     cost = cost_per_it_kwh(site, cool["pue"].to_numpy(), cool["wue_l_per_kwh"].to_numpy(), ECON)
     pi = planner.plan_inputs(w, g, N_GPUS)
