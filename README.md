@@ -333,16 +333,16 @@ A simulator can produce any number, so HeatShift relies on checks that do not de
 
 HeatShift (power and timing planned together) against running everything at full power as it arrives, over one week of July 2024. Default setting: the busiest 5 minutes use 80% of the safe capacity and 30% of the work can wait up to 24 hours.
 
-| Site | Energy | Water | Bill | Carbon (range) | Peak power |
+| Site | Energy | Water (litres per billion tokens) | Bill | Carbon (range) | Peak power |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Phoenix, Arizona | -8.6% | -10.1% | -9.3% | -7.3% to -7.4% | -32.7% |
-| The Dalles, Oregon | -8.4% | -21.1% | -8.7% | -5.7% to -5.7% | -32.6% |
-| Singapore | -8.4% | -8.4% | -10.9% | -8.4% to -8.4% | -32.7% |
+| Phoenix, Arizona | -8.6% | -10.1% (156 → 140) | -9.3% | -7.3% to -7.4% | -32.7% |
+| The Dalles, Oregon | -8.4% | -21.1% (68 → 54) | -8.7% | -5.7% to -5.7% | -32.6% |
+| Singapore | -8.4% | -8.4% (163 → 149) | -10.9% | -8.4% to -8.4% | -32.7% |
 
 - **Where the saving comes from.** Moving work in time alone keeps 0% to 5% of the energy saving; the rest comes from power caps, and so from the placeholder GPU curves.
 - **Service.** In the 97 runs where full power keeps up with demand, with HeatShift no urgent work missed its response-time target and no flexible work finished late (to two decimals). In 3 runs (Average utilisation 65% (brief's load basis)) the fleet is overloaded for every approach, the baseline included.
 - **Carbon.** With no carbon price (the default), timing alone **raises** carbon (high bound) at Phoenix, Arizona +1.1%, The Dalles, Oregon +2.7%: the hours that are cheapest to run in are not the cleanest there.
-- **Real forecasts.** Re-planned every hour with real day-ahead weather forecasts and a machine-learned traffic forecast, HeatShift keeps 97% to 98% of the energy saving, but 0.30% of urgent work then misses its response-time target.
+- **Real forecasts.** Re-planned every hour with real day-ahead weather forecasts and a machine-learned traffic forecast, and with +175% spare capacity kept for traffic peaks the forecast misses, HeatShift keeps 50% to 51% of the energy saving and no urgent work misses its response-time target (to two decimals).
 
 ![Change against the baseline](results/figures/savings_default.png)
 

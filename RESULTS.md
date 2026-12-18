@@ -24,33 +24,33 @@
 
 | Policy | Facility energy | Water | Bill | Carbon (low / high bound) | Peak power | Latency misses | Late batch | Mean cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | 3,360 kWh | 6,349 L | $221 | 1,981 / 2,023 kg | 53.5 kW | 0.00% | 0.00% | 400 W |
-| HeatShift (joint) | -8.6% | -10.1% | -9.3% | -7.3% / -7.4% | -32.7% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.6% | -5.7% | -5.6% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
-| Timing only | -0.4% | -2.3% | -1.2% | +1.2% / +1.1% | -1.0% | 0.00% | 0.00% | 400 W |
-| Caps + timing (separate) | -7.2% | -8.6% | -7.8% | -5.9% / -6.0% | -23.7% | 0.00% | 0.00% | 186 W |
+| Baseline | 3,360 kWh | 6,349 L (155.6) | $221 | 1,981 / 2,023 kg | 53.5 kW | 0.00% | 0.00% | 400 W |
+| HeatShift (joint) | -8.6% | -10.1% (139.8) | -9.3% | -7.3% / -7.4% | -32.7% | 0.00% | 0.00% | 155 W |
+| Caps only | -5.6% | -5.7% (146.8) | -5.6% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
+| Timing only | -0.4% | -2.3% (152.1) | -1.2% | +1.2% / +1.1% | -1.0% | 0.00% | 0.00% | 400 W |
+| Caps + timing (separate) | -7.2% | -8.6% (142.3) | -7.8% | -5.9% / -6.0% | -23.7% | 0.00% | 0.00% | 186 W |
 
 ### The Dalles, Oregon
 
 | Policy | Facility energy | Water | Bill | Carbon (low / high bound) | Peak power | Latency misses | Late batch | Mean cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | 3,092 kWh | 2,776 L | $120 | 121 / 142 kg | 49.4 kW | 0.00% | 0.00% | 400 W |
-| HeatShift (joint) | -8.4% | -21.1% | -8.7% | -5.7% / -5.7% | -32.6% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.5% | -6.6% | -5.6% | -5.3% / -5.3% | -1.3% | 0.00% | 0.00% | 220 W |
-| Timing only | -0.1% | -14.1% | -0.4% | +2.8% / +2.7% | -2.2% | 0.00% | 0.00% | 400 W |
-| Caps + timing (separate) | -6.9% | -19.0% | -7.2% | -4.5% / -4.6% | -23.6% | 0.00% | 0.00% | 186 W |
+| Baseline | 3,092 kWh | 2,776 L (68.0) | $120 | 121 / 142 kg | 49.4 kW | 0.00% | 0.00% | 400 W |
+| HeatShift (joint) | -8.4% | -21.1% (53.7) | -8.7% | -5.7% / -5.7% | -32.6% | 0.00% | 0.00% | 155 W |
+| Caps only | -5.5% | -6.6% (63.5) | -5.6% | -5.3% / -5.3% | -1.3% | 0.00% | 0.00% | 220 W |
+| Timing only | -0.1% | -14.1% (58.5) | -0.4% | +2.8% / +2.7% | -2.2% | 0.00% | 0.00% | 400 W |
+| Caps + timing (separate) | -6.9% | -19.0% (55.1) | -7.2% | -4.5% / -4.6% | -23.6% | 0.00% | 0.00% | 186 W |
 
 ### Singapore
 
 | Policy | Facility energy | Water | Bill | Carbon (low / high bound) | Peak power | Latency misses | Late batch | Mean cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline | 3,409 kWh | 6,649 L | $630 | 1,371 / 1,371 kg | 53.8 kW | 0.00% | 0.00% | 400 W |
-| HeatShift (joint) | -8.4% | -8.4% | -10.9% | -8.4% / -8.4% | -32.7% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.5% | -5.5% | -5.7% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
-| Timing only | 0.0% | 0.0% | -3.0% | 0.0% / 0.0% | -0.5% | 0.00% | 0.00% | 400 W |
-| Caps + timing (separate) | -6.8% | -6.8% | -9.0% | -6.8% / -6.8% | -6.1% | 0.00% | 0.00% | 189 W |
+| Baseline | 3,409 kWh | 6,649 L (163.0) | $630 | 1,371 / 1,371 kg | 53.8 kW | 0.00% | 0.00% | 400 W |
+| HeatShift (joint) | -8.4% | -8.4% (149.3) | -10.9% | -8.4% / -8.4% | -32.7% | 0.00% | 0.00% | 155 W |
+| Caps only | -5.5% | -5.5% (153.9) | -5.7% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
+| Timing only | 0.0% | 0.0% (162.9) | -3.0% | 0.0% / 0.0% | -0.5% | 0.00% | 0.00% | 400 W |
+| Caps + timing (separate) | -6.8% | -6.8% (151.9) | -9.0% | -6.8% / -6.8% | -6.1% | 0.00% | 0.00% | 189 W |
 
-Baseline row: totals for the week. Other rows: change against the baseline. Carbon is a range (low / high bound of the grid's carbon intensity, D34); claims use the less favourable end.
+Baseline row: totals for the week. Other rows: change against the baseline. Water in brackets: litres per billion tokens served (prompt + output), so a percentage of a small baseline can be read against the absolute amount. Carbon is a range (low / high bound of the grid's carbon intensity, D34); claims use the less favourable end.
 
 ## How much of the saving rests on the placeholder curves
 
@@ -72,48 +72,60 @@ The placeholder's power exponent p (throughput ~ power^p) is a guess (D35), so t
 
 - In the 97 runs where the fleet keeps up at full power (the baseline misses no more than 0.01% of interactive tokens), the largest share of interactive tokens above the latency headroom, for any policy, is 0.00%.
 - Batch tokens served after their deadline in those runs, worst case per policy: Baseline 0.00%; Caps only 0.00%; HeatShift (joint) 0.00%; Timing only 0.00%; Caps + timing (separate) 1.81%.
-- In 3 runs (Average utilisation 65% (brief's load basis)) the fleet is overloaded by design: even the baseline misses the latency target for 56.8% of interactive tokens. That is why load is sized from the busiest step (D43).
+- In 3 runs (Average utilisation 65% (brief's load basis)) the fleet is overloaded by design: even the baseline misses the latency target for 56.8% of interactive tokens (Overloaded runs, below). That is why load is sized from the busiest step (D43).
 - Latency misses above the baseline's in the same run, worst case over all runs: HeatShift (joint) +0.05 points; Caps only +0.00 points; Timing only +0.00 points; Caps + timing (separate) +0.00 points.
+
+### Overloaded runs
+
+| Run | Site | Load | Flexible share | Busiest 5 min at full power | 5-min steps over the headroom | Latency misses: Baseline / HeatShift (joint) / Caps only / Timing only / Caps + timing (separate) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Average utilisation 65% (brief's load basis) | Phoenix, Arizona | average utilisation 65% at full power | 30% | 319% of headroom | 18.75% | 56.77% / 56.82% / 56.77% / 56.77% / 56.77% |
+| Average utilisation 65% (brief's load basis) | The Dalles, Oregon | average utilisation 65% at full power | 30% | 319% of headroom | 18.75% | 56.77% / 56.82% / 56.77% / 56.77% / 56.77% |
+| Average utilisation 65% (brief's load basis) | Singapore | average utilisation 65% at full power | 30% | 319% of headroom | 18.75% | 56.77% / 56.82% / 56.77% / 56.77% / 56.77% |
+
+These are the 3 runs that size the load by the brief's original definition, average GPU utilisation at full power (D14), instead of the busiest 5 minutes (D43). The traffic trace is bursty, so at that load the busiest 5 minutes need 319% of the latency headroom even at full power, and 18.75% of the week's 5-minute steps need more than all of it. Interactive work cannot wait and full power is the fastest setting, so no policy can serve those steps on time: every policy misses, the baseline included (the policies differ from the baseline by at most 0.05 points). In every standard-grid run the busiest 5 minutes need at most 100% of the headroom, so none is overloaded.
 
 ## Across the grid (HeatShift, default profile)
 
 | Site | Peak load | Flexible share | Mean utilisation (baseline) | Facility energy | Water | Bill | Carbon (high) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Phoenix, Arizona | 60% | 30% | 12% | -7.2% | -8.5% | -7.8% | -6.2% |
-| Phoenix, Arizona | 60% | 55% | 20% | -10.3% | -13.0% | -11.5% | -8.3% |
-| Phoenix, Arizona | 80% | 30% | 16% | -8.6% | -10.1% | -9.3% | -7.4% |
-| Phoenix, Arizona | 80% | 55% | 27% | -12.1% | -14.7% | -13.4% | -10.0% |
-| Phoenix, Arizona | 100% | 30% | 20% | -8.8% | -10.5% | -9.5% | -7.7% |
-| Phoenix, Arizona | 100% | 55% | 34% | -13.0% | -15.1% | -14.1% | -11.5% |
-| The Dalles, Oregon | 60% | 30% | 12% | -7.0% | -17.9% | -7.2% | -4.9% |
-| The Dalles, Oregon | 60% | 55% | 20% | -9.9% | -31.7% | -10.4% | -5.1% |
-| The Dalles, Oregon | 80% | 30% | 16% | -8.4% | -21.1% | -8.7% | -5.7% |
-| The Dalles, Oregon | 80% | 55% | 27% | -11.7% | -35.4% | -12.3% | -6.3% |
-| The Dalles, Oregon | 100% | 30% | 20% | -8.6% | -21.5% | -8.9% | -5.6% |
-| The Dalles, Oregon | 100% | 55% | 34% | -12.8% | -32.8% | -13.3% | -8.4% |
-| Singapore | 60% | 30% | 12% | -7.0% | -7.0% | -9.1% | -7.0% |
-| Singapore | 60% | 55% | 20% | -9.9% | -9.9% | -14.4% | -9.9% |
-| Singapore | 80% | 30% | 16% | -8.4% | -8.4% | -10.9% | -8.4% |
-| Singapore | 80% | 55% | 27% | -11.5% | -11.5% | -16.1% | -11.5% |
-| Singapore | 100% | 30% | 20% | -8.6% | -8.6% | -11.1% | -8.6% |
-| Singapore | 100% | 55% | 34% | -12.5% | -12.5% | -15.4% | -12.5% |
+| Phoenix, Arizona | 60% | 30% | 12% | -7.2% | -8.5% (190.4 → 174.2) | -7.8% | -6.2% |
+| Phoenix, Arizona | 60% | 55% | 20% | -10.3% | -13.0% (135.2 → 117.7) | -11.5% | -8.3% |
+| Phoenix, Arizona | 80% | 30% | 16% | -8.6% | -10.1% (155.6 → 139.8) | -9.3% | -7.4% |
+| Phoenix, Arizona | 80% | 55% | 27% | -12.1% | -14.7% (114.1 → 97.3) | -13.4% | -10.0% |
+| Phoenix, Arizona | 100% | 30% | 20% | -8.8% | -10.5% (134.7 → 120.6) | -9.5% | -7.7% |
+| Phoenix, Arizona | 100% | 55% | 34% | -13.0% | -15.1% (101.0 → 85.8) | -14.1% | -11.5% |
+| The Dalles, Oregon | 60% | 30% | 12% | -7.0% | -17.9% (81.2 → 66.7) | -7.2% | -4.9% |
+| The Dalles, Oregon | 60% | 55% | 20% | -9.9% | -31.7% (60.3 → 41.2) | -10.4% | -5.1% |
+| The Dalles, Oregon | 80% | 30% | 16% | -8.4% | -21.1% (68.0 → 53.7) | -8.7% | -5.7% |
+| The Dalles, Oregon | 80% | 55% | 27% | -11.7% | -35.4% (51.5 → 33.3) | -12.3% | -6.3% |
+| The Dalles, Oregon | 100% | 30% | 20% | -8.6% | -21.5% (59.5 → 46.8) | -8.9% | -5.6% |
+| The Dalles, Oregon | 100% | 55% | 34% | -12.8% | -32.8% (44.0 → 29.5) | -13.3% | -8.4% |
+| Singapore | 60% | 30% | 12% | -7.0% | -7.0% (199.8 → 185.9) | -9.1% | -7.0% |
+| Singapore | 60% | 55% | 20% | -9.9% | -9.9% (141.4 → 127.4) | -14.4% | -9.9% |
+| Singapore | 80% | 30% | 16% | -8.4% | -8.4% (163.0 → 149.3) | -10.9% | -8.4% |
+| Singapore | 80% | 55% | 27% | -11.5% | -11.5% (119.1 → 105.4) | -16.1% | -11.5% |
+| Singapore | 100% | 30% | 20% | -8.6% | -8.6% (140.8 → 128.8) | -11.1% | -8.6% |
+| Singapore | 100% | 55% | 34% | -12.5% | -12.5% (105.7 → 92.5) | -15.4% | -12.5% |
+
+Change against the baseline of the same run. Water in brackets: litres per billion tokens (prompt + output), baseline → HeatShift.
 
 ## Sensitivity runs (HeatShift, default point)
 
-Facility energy / water against the baseline of the same run.
+Facility energy / water against the baseline of the same run. Water in brackets: litres per billion tokens (prompt + output), baseline → HeatShift; n/a where the baseline uses no water (dry cooler).
 
 | Run | Phoenix, Arizona | The Dalles, Oregon | Singapore |
 | --- | ---: | ---: | ---: |
-| Default | -8.6% / -10.1% | -8.4% / -21.1% | -8.4% / -8.4% |
-| Dew-point limit 21 °C (ASHRAE A2) | -8.8% / -11.9% | -8.3% / -21.2% | -8.4% / -8.4% |
-| Fixed air-path rule (Phase 3) | -8.6% / -10.7% | -8.4% / -21.1% | -8.4% / -8.4% |
-| Idle host power 20% of busy (SPEC) | -8.6% / -10.6% | -8.3% / -23.9% | -8.3% / -8.3% |
-| Constant host power | -8.7% / -9.2% | -8.6% / -14.3% | -8.6% / -8.6% |
-| Singapore sub-basin water stress (0.0) | - | - | -8.4% / -8.4% |
-| Carbon price $190/t (EPA 2023, what-if) | -8.5% / -9.0% | -8.4% / -15.4% | -8.4% / -8.4% |
-| Dry-cooler facility | -8.9% / n/a | -9.5% / n/a | -8.5% / n/a |
-| Random batch labels (D12 rule) | -2.8% / -3.4% | -2.7% / -7.0% | -2.7% / -2.7% |
-| Average utilisation 65% (brief's load basis) | -3.6% / -3.4% | -3.6% / +0.8% | -3.2% / -3.2% |
+| Default | -8.6% / -10.1% (155.6 → 139.8) | -8.4% / -21.1% (68.0 → 53.7) | -8.4% / -8.4% (163.0 → 149.3) |
+| Dew-point limit 21 °C (ASHRAE A2) | -8.8% / -11.9% (147.7 → 130.2) | -8.3% / -21.2% (66.9 → 52.7) | -8.4% / -8.4% (163.0 → 149.3) |
+| Fixed air-path rule (Phase 3) | -8.6% / -10.7% (164.7 → 147.1) | -8.4% / -21.1% (68.0 → 53.7) | -8.4% / -8.4% (163.0 → 149.3) |
+| Idle host power 20% of busy (SPEC) | -8.6% / -10.6% (134.0 → 119.8) | -8.3% / -23.9% (60.6 → 46.1) | -8.3% / -8.3% (139.9 → 128.3) |
+| Constant host power | -8.7% / -9.2% (242.1 → 219.8) | -8.6% / -14.3% (97.8 → 83.9) | -8.6% / -8.6% (255.4 → 233.4) |
+| Singapore sub-basin water stress (0.0) | - | - | -8.4% / -8.4% (163.0 → 149.3) |
+| Carbon price $190/t (EPA 2023, what-if) | -8.5% / -9.0% (155.6 → 141.6) | -8.4% / -15.4% (68.0 → 57.6) | -8.4% / -8.4% (163.0 → 149.3) |
+| Dry-cooler facility | -8.9% / n/a (0.0) | -9.5% / n/a (0.0) | -8.5% / n/a (0.0) |
+| Random batch labels (D12 rule) | -2.8% / -3.4% (476.4 → 460.1) | -2.7% / -7.0% (189.8 → 176.5) | -2.7% / -2.7% (503.3 → 489.5) |
+| Average utilisation 65% (brief's load basis) | -3.6% / -3.4% (75.0 → 72.5) | -3.6% / +0.8% (29.1 → 29.3) | -3.2% / -3.2% (80.0 → 77.5) |
 
 ![Sensitivity runs](results/figures/sensitivity.png)
 
@@ -136,12 +148,11 @@ Facility energy / water against the baseline of the same run.
 
 ## Forecasts
 
-So far the planner knew the week's traffic and weather exactly. Here it re-plans every hour over the next 48 hours with what it could have known at that hour: archived day-ahead weather forecasts (Open-Meteo Previous Runs, ECMWF IFS), the same hour of the latest observed day for grid carbon, the tariff for prices, and a traffic forecast (LightGBM trained on the trace from 2024-05-29 up to the analysis week, or the same hour one week earlier). The baseline needs no forecast. Default point, as above.
+So far the planner knew the week's traffic and weather exactly. Here it re-plans every hour over the next 48 hours with what it could have known at that hour: archived day-ahead weather forecasts (Open-Meteo Previous Runs, ECMWF IFS), the same hour of the latest observed day for grid carbon, the tariff for prices, and a traffic forecast (LightGBM trained on the trace from 2024-05-29 up to the analysis week, or the same hour one week earlier). The baseline needs no forecast. Default point, as above. With real forecasts the planner keeps +175% extra latency headroom for the forecast busiest 5 minutes (safety margin, D63; chosen below).
 
 - **Re-planning every hour** over a 48 h window, with a perfect forecast, HeatShift keeps 100% of the one-plan-per-week facility-energy saving.
-- **Real forecasts, LightGBM traffic:** HeatShift keeps 97% to 98% of its perfect-forecast facility-energy saving, but 0.30% of interactive tokens miss the latency target (worst site; none with a perfect forecast).
-- **Real forecasts, seasonal-naive traffic:** HeatShift keeps 58% to 59% of its perfect-forecast facility-energy saving, but 0.15% of interactive tokens miss the latency target (worst site; none with a perfect forecast).
-- With real forecasts, Caps + timing (separate), Caps only save **more** energy than with a perfect forecast in some runs. That extra saving is paid for with latency misses: the traffic forecasts miss peaks, so the planner keeps too little headroom and runs at lower caps than the traffic needs.
+- **Real forecasts, LightGBM traffic:** HeatShift keeps 50% to 51% of its perfect-forecast facility-energy saving.
+- **Real forecasts, seasonal-naive traffic:** HeatShift keeps 39% to 40% of its perfect-forecast facility-energy saving, but 0.03% of interactive tokens miss the latency target (worst site; none with a perfect forecast).
 
 ![Forecasts](results/figures/forecast_modes.png)
 
@@ -151,16 +162,16 @@ So far the planner knew the week's traffic and weather exactly. Here it re-plans
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Phoenix, Arizona | Perfect forecast, one plan for the week | -8.6% | 100% | -9.5% | 100% | 0.00% | 0.00% |
 | Phoenix, Arizona | Perfect forecast, re-planned hourly | -8.6% | 100% | -9.5% | 100% | 0.00% | 0.00% |
-| Phoenix, Arizona | Real forecasts, LightGBM traffic | -8.4% | 97% | -9.3% | 98% | 0.30% | 0.00% |
-| Phoenix, Arizona | Real forecasts, seasonal-naive traffic | -5.0% | 58% | -5.4% | 56% | 0.15% | 0.00% |
+| Phoenix, Arizona | Real forecasts, LightGBM traffic | -4.4% | 51% | -5.2% | 54% | 0.00% | 0.00% |
+| Phoenix, Arizona | Real forecasts, seasonal-naive traffic | -3.4% | 39% | -3.7% | 39% | 0.03% | 0.00% |
 | The Dalles, Oregon | Perfect forecast, one plan for the week | -8.4% | 100% | -8.7% | 100% | 0.00% | 0.00% |
 | The Dalles, Oregon | Perfect forecast, re-planned hourly | -8.4% | 100% | -8.7% | 100% | 0.00% | 0.00% |
-| The Dalles, Oregon | Real forecasts, LightGBM traffic | -8.2% | 98% | -8.5% | 98% | 0.30% | 0.00% |
-| The Dalles, Oregon | Real forecasts, seasonal-naive traffic | -4.9% | 59% | -5.0% | 58% | 0.15% | 0.00% |
+| The Dalles, Oregon | Real forecasts, LightGBM traffic | -4.2% | 50% | -4.5% | 52% | 0.00% | 0.00% |
+| The Dalles, Oregon | Real forecasts, seasonal-naive traffic | -3.3% | 40% | -3.4% | 39% | 0.03% | 0.00% |
 | Singapore | Perfect forecast, one plan for the week | -8.4% | 100% | -10.6% | 100% | 0.00% | 0.00% |
 | Singapore | Perfect forecast, re-planned hourly | -8.4% | 100% | -10.6% | 100% | 0.00% | 0.00% |
-| Singapore | Real forecasts, LightGBM traffic | -8.2% | 98% | -10.5% | 99% | 0.30% | 0.00% |
-| Singapore | Real forecasts, seasonal-naive traffic | -4.9% | 59% | -5.8% | 55% | 0.15% | 0.00% |
+| Singapore | Real forecasts, LightGBM traffic | -4.2% | 51% | -6.3% | 59% | 0.00% | 0.00% |
+| Singapore | Real forecasts, seasonal-naive traffic | -3.3% | 40% | -4.1% | 39% | 0.03% | 0.00% |
 
 Kept = the change with this kind of planning / the change with a perfect forecast and one plan for the week. Planner's cost = electricity + water x stress weight (+ carbon x carbon price).
 
@@ -168,10 +179,40 @@ Kept = the change with this kind of planning / the change with a perfect forecas
 
 | Policy | Perfect forecast, one plan for the week | Perfect forecast, re-planned hourly | Real forecasts, LightGBM traffic | Real forecasts, seasonal-naive traffic |
 | --- | ---: | ---: | ---: | ---: |
-| HeatShift (joint) | -8.6% to -8.4% (misses ≤ 0.00%) | -8.6% to -8.4% (misses ≤ 0.00%) | -8.4% to -8.2% (misses ≤ 0.30%) | -5.0% to -4.9% (misses ≤ 0.15%) |
-| Caps only | -5.6% to -5.5% (misses ≤ 0.00%) | -5.4% (misses ≤ 0.00%) | -7.4% (misses ≤ 0.23%) | -4.4% to -4.3% (misses ≤ 0.15%) |
+| HeatShift (joint) | -8.6% to -8.4% (misses ≤ 0.00%) | -8.6% to -8.4% (misses ≤ 0.00%) | -4.4% to -4.2% (misses ≤ 0.00%) | -3.4% to -3.3% (misses ≤ 0.03%) |
+| Caps only | -5.6% to -5.5% (misses ≤ 0.00%) | -5.4% (misses ≤ 0.00%) | -2.2% to -2.1% (misses ≤ 0.00%) | -2.7% to -2.6% (misses ≤ 0.03%) |
 | Timing only | -0.4% to 0.0% (misses ≤ 0.00%) | -0.4% to 0.0% (misses ≤ 0.00%) | -0.3% to 0.0% (misses ≤ 0.00%) | -0.1% to 0.0% (misses ≤ 0.00%) |
-| Caps + timing (separate) | -7.2% to -6.8% (misses ≤ 0.00%) | -7.1% to -6.8% (misses ≤ 0.00%) | -7.9% to -7.6% (misses ≤ 0.23%) | -4.7% to -4.4% (misses ≤ 0.15%) |
+| Caps + timing (separate) | -7.2% to -6.8% (misses ≤ 0.00%) | -7.1% to -6.8% (misses ≤ 0.00%) | -4.0% to -3.4% (misses ≤ 0.00%) | -3.3% to -2.9% (misses ≤ 0.03%) |
+
+### Safety margin for traffic peaks (D63)
+
+With real forecasts the planner keeps latency headroom for (1 + margin) x the forecast busiest 5 minutes of each hour: a safety margin for traffic forecasts that miss peaks (D63). The perfect-forecast modes use no margin. Each margin below is a full week of hourly re-planning at every site (default point, carbon price $0). The busiest 5 minutes is the hardest series to forecast: WAPE 63% with LightGBM and 127% with the seasonal naive, 0-23 h ahead (Forecast accuracy, below).
+
+- **LightGBM traffic:** with no margin, up to 0.30% of interactive tokens miss the latency target (worst planned policy and site). It first reaches 0.00% (every planned policy at every site, to two decimals) at +175% extra headroom, where HeatShift's facility-energy change is -4.4% to -4.2% instead of -8.4% to -8.2%: it keeps 50% to 51% of the perfect-forecast saving instead of 97% to 98%.
+- **Seasonal-naive traffic:** with no margin, up to 0.15% of interactive tokens miss the latency target (worst planned policy and site). It first reaches 0.00% (every planned policy at every site, to two decimals) at +200% extra headroom, where HeatShift's facility-energy change is -3.3% to -3.2% instead of -5.0% to -4.9%: it keeps 38% to 39% of the perfect-forecast saving instead of 58% to 59%.
+- **Default:** +175% (`peak_margin` in config/forecast.toml), the smallest margin in the sweep that brings misses to 0.00% with the LightGBM traffic forecast. Every real-forecast result in this section uses it.
+- The margin is chosen on the same week it is evaluated on (in-sample) and from the margins in the table, so zero misses on another week are not guaranteed.
+
+![Safety margin](results/figures/peak_margin.png)
+
+| Extra headroom | LightGBM: energy | LightGBM: kept | LightGBM: misses | Seasonal-naive: energy | Seasonal-naive: kept | Seasonal-naive: misses |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | -8.4% to -8.2% | 97% to 98% | 0.30% / 0.30% | -5.0% to -4.9% | 58% to 59% | 0.15% / 0.15% |
+| +5% | -8.3% to -8.1% | 96% to 97% | 0.29% / 0.29% | -4.8% | 56% to 57% | 0.13% / 0.13% |
+| +10% | -8.2% to -8.0% | 94% to 95% | 0.27% / 0.27% | -4.7% to -4.6% | 55% | 0.10% / 0.10% |
+| +15% | -8.0% to -7.8% | 93% to 94% | 0.27% / 0.27% | -4.6% | 54% | 0.09% / 0.09% |
+| +25% | -7.8% to -7.6% | 90% to 91% | 0.27% / 0.27% | -4.5% to -4.4% | 52% to 53% | 0.07% / 0.07% |
+| +50% | -7.2% to -7.0% | 83% to 84% | 0.19% / 0.19% | -4.2% to -4.1% | 48% to 49% | 0.07% / 0.07% |
+| +75% | -6.5% to -6.3% | 76% | 0.15% / 0.15% | -3.9% to -3.8% | 45% to 46% | 0.07% / 0.07% |
+| +100% | -5.9% to -5.7% | 68% | 0.07% / 0.07% | -3.7% to -3.6% | 43% | 0.07% / 0.07% |
+| +125% | -5.2% to -5.0% | 60% | 0.05% / 0.05% | -3.6% to -3.5% | 41% to 42% | 0.07% / 0.07% |
+| +150% | -4.8% to -4.6% | 55% | 0.03% / 0.03% | -3.5% to -3.4% | 40% | 0.07% / 0.07% |
+| **+175%** (default) | -4.4% to -4.2% | 50% to 51% | 0.00% / 0.00% | -3.4% to -3.3% | 39% to 40% | 0.03% / 0.03% |
+| +200% | -4.1% to -3.9% | 47% to 48% | 0.00% / 0.00% | -3.3% to -3.2% | 38% to 39% | 0.00% / 0.00% |
+| +250% | -3.7% to -3.6% | 42% to 43% | 0.00% / 0.00% | -3.2% to -3.1% | 37% | 0.00% / 0.00% |
+| +300% | -3.5% to -3.3% | 39% to 40% | 0.00% / 0.00% | -3.1% | 36% | 0.00% / 0.00% |
+
+Energy: HeatShift's facility energy against the baseline (range over sites). Kept: share of HeatShift's perfect-forecast saving (one plan for the week). Misses: interactive tokens above the latency headroom, HeatShift / worst planned policy, worst site.
 
 ### HeatShift at a carbon price of $190/t
 
@@ -179,15 +220,15 @@ Kept = the change with this kind of planning / the change with a perfect forecas
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Phoenix, Arizona | Perfect forecast, one plan for the week | -8.5% | 100% | -8.7% | 100% | 0.00% | 0.00% |
 | Phoenix, Arizona | Perfect forecast, re-planned hourly | -8.5% | 100% | -8.7% | 100% | 0.00% | 0.00% |
-| Phoenix, Arizona | Real forecasts, LightGBM traffic | -8.3% | 99% | -8.5% | 97% | 0.30% | 0.00% |
+| Phoenix, Arizona | Real forecasts, LightGBM traffic | -4.3% | 51% | -4.3% | 50% | 0.00% | 0.00% |
 | The Dalles, Oregon | Perfect forecast, one plan for the week | -8.4% | 100% | -8.4% | 100% | 0.00% | 0.00% |
 | The Dalles, Oregon | Perfect forecast, re-planned hourly | -8.4% | 100% | -8.4% | 100% | 0.00% | 0.00% |
-| The Dalles, Oregon | Real forecasts, LightGBM traffic | -8.2% | 98% | -8.2% | 97% | 0.30% | 0.00% |
+| The Dalles, Oregon | Real forecasts, LightGBM traffic | -4.2% | 50% | -4.1% | 49% | 0.00% | 0.00% |
 | Singapore | Perfect forecast, one plan for the week | -8.4% | 100% | -10.0% | 100% | 0.00% | 0.00% |
 | Singapore | Perfect forecast, re-planned hourly | -8.4% | 100% | -10.0% | 100% | 0.00% | 0.00% |
-| Singapore | Real forecasts, LightGBM traffic | -8.2% | 98% | -9.9% | 99% | 0.30% | 0.00% |
+| Singapore | Real forecasts, LightGBM traffic | -4.2% | 51% | -5.7% | 57% | 0.00% | 0.00% |
 
-Late batch work at this price: Caps + timing (separate) at Phoenix, Arizona (real forecasts, lightgbm traffic): 0.76%; Timing only at The Dalles, Oregon (real forecasts, lightgbm traffic): 0.04%; Caps + timing (separate) at The Dalles, Oregon (real forecasts, lightgbm traffic): 3.34%.
+Late batch work at this price: Timing only at Phoenix, Arizona (real forecasts, lightgbm traffic): 0.31%; Caps + timing (separate) at Phoenix, Arizona (real forecasts, lightgbm traffic): 0.31%.
 
 ### Forecast accuracy
 
