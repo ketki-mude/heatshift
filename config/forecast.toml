@@ -6,6 +6,13 @@
 # only that hour. ASSUMPTION: 48 h = the 24 h batch deadline (brief) + 24 h, so every batch cohort
 # that has arrived or arrives in the next 24 h has its whole deadline window inside the plan.
 window_hours = 48
+# Safety margin for traffic forecasts that miss peaks (D63): with real forecasts the planner keeps
+# latency headroom for (1 + peak_margin) x the forecast busiest 5-minute step. Not applied to the
+# perfect-forecast modes. Chosen from the sweep in [runs] (RESULTS.md, Forecasts): the smallest
+# margin at which every planned policy at every site, with the LightGBM traffic forecast, misses
+# the latency target for 0.00% of interactive tokens (to two decimals). In-sample: chosen on the
+# same week it is evaluated on.
+peak_margin = 1.75
 
 [weather]
 # Archived forecasts (config/data.toml [open_meteo_previous_runs]). For an hour L hours ahead of
@@ -45,3 +52,8 @@ carbon_prices = [0, 190]
 modes = ["perfect", "rolling_perfect", "rolling_lightgbm", "rolling_seasonal_naive"]
 # Modes run at the non-zero carbon price, where the carbon forecast matters.
 modes_with_carbon_price = ["perfect", "rolling_perfect", "rolling_lightgbm"]
+# Peak-margin sweep (D63): real-forecast modes at carbon price $0, each margin a full rolling run.
+# 0-15% as asked in review; none brings misses to 0.00%, so the sweep continues upwards (finer
+# between 100% and 200%, where a first probe at Phoenix crossed zero).
+peak_margin_sweep = [0.0, 0.05, 0.10, 0.15, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+peak_margin_sweep_modes = ["rolling_lightgbm", "rolling_seasonal_naive"]

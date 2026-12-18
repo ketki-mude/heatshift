@@ -11,7 +11,8 @@ of config/benchmark.toml for every site, runs the modes of config/forecast.toml:
 The baseline needs no forecast (full power, run immediately), so every mode is compared with
 the same baseline run. Writes results/forecast_summary.parquet (one row per site, carbon price,
 mode and policy), results/forecast_hourly.parquet (carbon price $0) and
-results/forecast_accuracy.parquet (forecast errors), then rebuilds the report.
+results/forecast_accuracy.parquet (forecast errors) and results/forecast_margin.parquet (the
+peak-margin sweep, D63), then rebuilds the report.
 """
 
 from __future__ import annotations
@@ -114,9 +115,10 @@ def run_site(site_id: str, cfg: dict, fc_cfg: dict, traffic_cache: dict) -> tupl
     d = cfg["default"]
     window = int(fc_cfg["rolling"]["window_hours"])
     margin = int(fc_cfg["weather"]["availability_margin_hours"])
+    peak_margin = float(fc_cfg["rolling"]["peak_margin"])
     sim_cfg = config.load("simulation")
     settings = PlannerSettings.from_config(sim_cfg)
-    rows, hourly, acc = [], [], []
+    rows, hourly, acc, sweep = [], [], [], []
     for cp in fc_cfg["runs"]["carbon_prices"]:
         modes = fc_cfg["runs"]["modes"] if cp == 0 else fc_cfg["runs"]["modes_with_carbon_price"]
         sc = Scenario(
@@ -183,8 +185,43 @@ def run_site(site_id: str, cfg: dict, fc_cfg: dict, traffic_cache: dict) -> tupl
                         }
                     )
 
+        real_labels = ("ecmwf_ifs025_previous_runs", "seasonal_naive_daily")
+
+        def summarise(
+            sims,
+            run_id,
+            group,
+            mode,
+            labels,
+            pm,
+            w=w,
+            site=site,
+            res=res,
+            econ=econ,
+            gpu=gpu,
+            tags=tags,
+        ):
+            out = []
+            for p in POLICIES:
+                m = metrics.summarise(sims[p], w, site, res.cooling, econ, gpu)
+                m |= tags | {
+                    "run_id": run_id,
+                    "run_group": group,
+                    "mode": mode,
+                    "forecast_traffic": labels[0],
+                    "forecast_weather": labels[1],
+                    "forecast_carbon": labels[2],
+                    "window_hours": None if mode == "perfect" else window,
+                    "peak_margin": pm,
+                    "profile_id": d["profile"],
+                    "power_exponent": power_exponent(d["profile"]),
+                }
+                out.append(m)
+            return out
+
         for mode in modes:
             t0 = time.perf_counter()
+            pm = 0.0
             if mode == "perfect":
                 sims = res.sims
                 labels = ("perfect", "perfect", "perfect")
@@ -194,31 +231,38 @@ def run_site(site_id: str, cfg: dict, fc_cfg: dict, traffic_cache: dict) -> tupl
                     labels = ("perfect", "perfect", "perfect")
                 else:
                     model = mode.removeprefix("rolling_")
-                    fc = gpu_forecasts(mode, gpu, mats[model], kappa_fc)
-                    labels = (model, "ecmwf_ifs025_previous_runs", "seasonal_naive_daily")
+                    pm = peak_margin
+                    fc = rolling.with_peak_margin(
+                        gpu_forecasts(mode, gpu, mats[model], kappa_fc), pm
+                    )
+                    labels = (model, *real_labels)
                 sims = {"baseline": res.sims["baseline"]} | rolling.run_all(
                     w, gpu, pi, fc, settings
                 )
             run_id = f"forecast:{mode}:{site_id}:carbon{cp:g}"
-            for p in POLICIES:
-                m = metrics.summarise(sims[p], w, site, res.cooling, econ, gpu)
-                m |= tags | {
-                    "run_id": run_id,
-                    "run_group": "forecast",
-                    "mode": mode,
-                    "forecast_traffic": labels[0],
-                    "forecast_weather": labels[1],
-                    "forecast_carbon": labels[2],
-                    "window_hours": None if mode == "perfect" else window,
-                    "profile_id": d["profile"],
-                    "power_exponent": power_exponent(d["profile"]),
-                }
-                rows.append(m)
-                if cp == 0:
+            rows += summarise(sims, run_id, "forecast", mode, labels, pm)
+            if cp == 0:
+                for p in POLICIES:
                     h = metrics.hourly(sims[p], w, site, res.cooling)
                     hourly.append(h.assign(run_id=run_id, mode=mode, site_id=site_id))
             log.info("%s %s carbon %g: %.0f s", site_id, mode, cp, time.perf_counter() - t0)
-    return rows, hourly, acc
+
+        if cp == 0:  # the peak-margin sweep (D63)
+            for mode in fc_cfg["runs"]["peak_margin_sweep_modes"]:
+                model = mode.removeprefix("rolling_")
+                base_fc = gpu_forecasts(mode, gpu, mats[model], kappa_fc)
+                for pm in fc_cfg["runs"]["peak_margin_sweep"]:
+                    t0 = time.perf_counter()
+                    fc = rolling.with_peak_margin(base_fc, float(pm))
+                    sims = {"baseline": res.sims["baseline"]} | rolling.run_all(
+                        w, gpu, pi, fc, settings
+                    )
+                    run_id = f"margin:{mode}:{site_id}:m{pm:g}"
+                    sweep += summarise(
+                        sims, run_id, "peak_margin_sweep", mode, (model, *real_labels), float(pm)
+                    )
+                    log.info("%s %s margin %g: %.0f s", site_id, mode, pm, time.perf_counter() - t0)
+    return rows, hourly, acc, sweep
 
 
 def build_traffic(w, sim_cfg: dict, fc_cfg: dict, window: int):
@@ -254,15 +298,19 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     cfg, fc_cfg = config.load("benchmark"), config.load("forecast")
     sites = args.sites or cfg["grid"]["sites"]
-    rows, hourly, acc, cache = [], [], [], {}
+    rows, hourly, acc, sweep, cache = [], [], [], [], {}
     for s in sites:
-        r, h, a = run_site(s, cfg, fc_cfg, cache)
+        r, h, a, m = run_site(s, cfg, fc_cfg, cache)
         rows += r
         hourly += h
         acc += a
+        sweep += m
     summary = add_changes(pd.DataFrame(rows))
     out = RESULTS_DIR
     summary.to_parquet(out / "forecast_summary.parquet", index=False, compression="zstd")
+    add_changes(pd.DataFrame(sweep)).to_parquet(
+        out / "forecast_margin.parquet", index=False, compression="zstd"
+    )
     pd.concat(hourly, ignore_index=True).to_parquet(
         out / "forecast_hourly.parquet", index=False, compression="zstd"
     )
