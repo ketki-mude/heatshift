@@ -42,7 +42,7 @@ def gpu_model(tpot_target_s=0.015):
         ttft_target_s=2.0,
         tpot_target_s=tpot_target_s,
         host_busy_w=267,
-        host_idle_w=267,
+        host_idle_w=96,  # idle below busy, as in the config (D52)
     )
 
 

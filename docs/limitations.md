@@ -39,8 +39,10 @@ project is built; each item says where it applies.
   step fills a set share of the latency headroom (decision D43). Average utilisation is then much
   lower than the brief's 45–75% targets; results at higher average load could differ. Real traffic
   at that scale could also have a different shape.
-- **Host power is constant.** Each GPU's share of host power (CPUs, memory, fans) is the same busy
-  or idle (D49), so no policy saves host energy.
+- **Host idle power is borrowed from whole servers.** No published idle figure for an A100
+  server's host (CPUs, memory, fans) was found, so idle host power is 36% of busy, the share
+  LBNL's 2024 report uses for conventional servers (D52). Fans and NVSwitches partly follow GPU
+  load, so the true share may differ; 20% and 100% are run as sensitivities.
 - **Servers are simplified.** One model instance per GPU, all GPUs alike. Power caps change
   instantly at hour boundaries. Prefill and decode are counted one after the other; there is no
   prefill/decode split across GPUs and no KV-cache or memory limit.

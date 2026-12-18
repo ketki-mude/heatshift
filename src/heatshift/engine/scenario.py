@@ -52,7 +52,7 @@ class Scenario:
     # Sensitivity switches (D50-D52); None / False = the config default.
     air_path: str | None = None  # "cost" or "fixed_rule"
     max_dew_point_c: float | None = None  # e.g. 21 for the ASHRAE A2 limit
-    constant_host_power: bool = False  # host power the same busy or idle (the Phase 3 rule)
+    host_idle_share: float | None = None  # idle / busy host power; 1.0 = constant host power
     water_stress_score: float | None = None  # override the site's Aqueduct score
 
 
@@ -82,16 +82,19 @@ def _requests(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
 
 
 def load_gpu_model(
-    sim_cfg: dict, profile_id: str | None = None, constant_host_power: bool = False
+    sim_cfg: dict, profile_id: str | None = None, host_idle_share: float | None = None
 ) -> GpuModel:
     lat, srv, g = sim_cfg["latency"], sim_cfg["server"], sim_cfg["gpu"]
     busy = srv["host_busy_w_per_gpu"]
+    share = srv["host_idle_share_of_busy"] if host_idle_share is None else host_idle_share
+    if not 0.0 <= share <= 1.0:
+        raise ValueError(f"host idle share must be in [0, 1], got {share}")
     return build_gpu_model(
         _gpu_profile(),
         ttft_target_s=lat["ttft_target_s"],
         tpot_target_s=lat["tpot_target_s"],
         host_busy_w=busy,
-        host_idle_w=busy if constant_host_power else srv["host_idle_w_per_gpu"],
+        host_idle_w=busy * share,
         profile_id=profile_id or g["profile_id"] or None,
         model=g["model"],
     )
@@ -106,7 +109,7 @@ def run(sc: Scenario) -> ScenarioResult:
     n_gpus = int(sim_cfg["cluster"]["n_gpus"])
     w_cfg = sim_cfg["workload"]
 
-    gpu = load_gpu_model(sim_cfg, sc.profile_id, sc.constant_host_power)
+    gpu = load_gpu_model(sim_cfg, sc.profile_id, sc.host_idle_share)
     raw = build_workload(
         _requests(start, start + pd.Timedelta(hours=n_hours)),
         start=start,

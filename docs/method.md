@@ -88,8 +88,11 @@ For each cap, two operating modes:
 GPU-seconds for some work = prompt tokens / prefill rate + output tokens / decode rate (prefill
 and decode counted one after the other, which is conservative).
 
-Server power per GPU: busy = GPU watts in that mode + host share; idle = GPU idle watts + host
-share. Host share 267 W per GPU, the same busy or idle (D49). All IT power becomes heat.
+Server power per GPU: busy = GPU watts in that mode + busy host share; idle = GPU idle watts +
+idle host share. Busy host share 267 W per GPU (D49); idle host share 36% of that, 96 W (D52,
+LBNL 2024 server idle fraction). Sensitivity runs: 20% (the SPEC lower bound in the same report)
+and 100% (constant host power). Because a capped GPU works for longer, its host is busy for
+longer, so a lower idle share counts against power caps. All IT power becomes heat.
 
 ## 4. Cooling model (`engine/cooling.py`, `engine/psychro.py`)
 

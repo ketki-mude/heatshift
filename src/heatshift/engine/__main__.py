@@ -39,9 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--profile-id", help="gpu_profile variant (default: the default profile)")
     p.add_argument("--air-path", choices=["cost", "fixed_rule"], help="default: config (cost)")
     p.add_argument("--max-dew-point", type=float, help="supply dew-point limit, C (A2: 21)")
-    p.add_argument(
-        "--constant-host-power", action="store_true", help="host power the same busy or idle"
-    )
+    p.add_argument("--host-idle-share", type=float, help="idle/busy host power (1 = constant)")
     p.add_argument("--water-stress", type=float, help="override the site's Aqueduct score")
     args = p.parse_args(argv)
 
@@ -58,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
             policies=POLICIES,
             air_path=args.air_path,
             max_dew_point_c=args.max_dew_point,
-            constant_host_power=args.constant_host_power,
+            host_idle_share=args.host_idle_share,
             water_stress_score=args.water_stress,
         )
     )

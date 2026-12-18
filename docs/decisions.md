@@ -93,7 +93,7 @@ The method is written up in [method.md](method.md).
 - Proposed in Phase 3: random batch labels (D12 rule, D42); the brief's average-utilisation
   load levels (D43); the dry-cooler facility (D44).
 - Phase 3 review: the A2 dew-point limit, 21 °C (D51); the `fixed_rule` air path (D50);
-  constant host power (D52).
+  idle host power at 20% and 100% of busy (D52).
 
 ### Phase 4 grid (as revised by D43)
 
@@ -108,6 +108,7 @@ Chosen by the project owner when approving Phase 3.
 | --- | --- | --- |
 | D50 | Air path | **Revises D44.** Each hour the facility runs outside air (economiser plus as much direct evaporation as the limits allow) or recirculation (chiller only), whichever costs less at that hour's electricity price plus water x water price x stress weight, limited to what the facility has (no outside air above the dew-point limit; a dry-cooler site has no evaporation). Carbon is left out, so the choice is part of the facility, identical for every policy, and not a HeatShift knob. The Phase 3 rule (outside air whenever it lowers the chiller's load) stays as the `fixed_rule` sensitivity run. Within the outside-air path, maximum evaporation is always the cheaper setting (method.md section 4), so only the two paths are compared. |
 | D51 | Dew-point limit | 17 °C (ASHRAE A1 allowable) stays the default; 21 °C (A2 allowable) is a sensitivity run. |
+| D52 | Host idle power | **Revises D49.** Idle host power is 36% of busy host power (267 W -> 96 W per GPU): Shehabi et al., "2024 United States Data Center Energy Usage Report" (LBNL-2001637, p. 26): "conventional servers idle at 51% of their maximum power in 2014, dropping to 36% in 2023". ASSUMPTION: a whole-server ratio applied to the host part only (no DGX/HGX A100 host idle figure was found in Patel et al. 2024, Splitwise, TAPAS or NVIDIA's datasheet). Idle below busy is the conservative choice for power caps, because capped GPUs keep their hosts busy for longer. Sensitivity runs: 20% (the report's SPEC figure, "idle power fractions at 20-25% in recent years") and 100% (constant host power, the Phase 3 rule). |
 | D53 | Provisional cap results | Every power-cap result is provisional until a measured GPU profile exists. Figures, RESULTS.md, the README and the UI say so, driven by the profile's `is_synthetic` flag (`cap_results_provisional` in the results). RESULTS.md states, from computed numbers, how much of the saving comes from the placeholder curves. The power-exponent sweep (0.2, 0.3, 0.4) is part of the standard benchmark, not only a sensitivity run. |
 | D55 | Forecasts (Phase 5) | **Revises the brief.** No weather model is trained. Weather forecasts are real archived day-ahead forecasts from Open-Meteo's Previous Runs API (ECMWF IFS 0.25°, `previous_dayN` = issued 24 x N hours before the valid time), for the same sites and week. Electricity prices are known from the tariff (no forecast). Traffic: LightGBM against a seasonal-naive baseline; carbon: seasonal-naive baseline. The planner re-plans every hour (rolling horizon), and the results report how much of the perfect-forecast saving survives. |
 
@@ -141,7 +142,3 @@ Chosen by the project owner when approving Phase 3.
 - **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
   summary file so the README charts are reproducible without rerunning the benchmark.
 
-Phase 3:
-
-- **Host idle power.** Host power is the same busy or idle (D49) because no published idle
-  figure was found. A lower idle figure would make leaving GPUs idle save more energy.

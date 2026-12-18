@@ -41,9 +41,16 @@ max_interactive_utilisation = 0.85
 # GPU that is 400 x 0.4 / 0.6 = 267 W of host power per GPU (derived; the paper's ratio is from
 # normalised production data).
 host_busy_w_per_gpu = 267
-# ASSUMPTION: host power does not depend on GPU load (no published idle figure for DGX/HGX A100
-# was found). This is conservative: no policy saves host energy by leaving GPUs idle.
-host_idle_w_per_gpu = 267
+# Idle host power as a share of busy host power (D52). No published idle figure for a DGX/HGX A100
+# host was found, so this uses the server-wide figure of Shehabi et al., "2024 United States Data
+# Center Energy Usage Report", LBNL-2001637, Dec 2024, p. 26 (https://doi.org/10.71468/P1WC7Q):
+# "conventional servers idle at 51% of their maximum power in 2014, dropping to 36% in 2023".
+# ASSUMPTION: a whole-server ratio applied to the host part only. Idle below busy is the
+# conservative choice for power caps: slower, capped GPUs keep hosts busy for longer.
+host_idle_share_of_busy = 0.36
+# Sensitivity runs (D52): the same report, p. 26, on the SPEC power database: "idle power
+# fractions at 20-25% in recent years" (lower bound used); and constant host power (1.0).
+host_idle_share_sensitivity = [0.20, 1.0]
 
 [gpu]
 profile_id = ""             # "" = the default profile (placeholder_p0.4 until measured, D41)
