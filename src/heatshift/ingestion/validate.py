@@ -123,9 +123,11 @@ def check_gpu_profile(df: pd.DataFrame) -> list[str]:
     for col in ("prefill_tokens_per_s", "decode_tokens_per_s", "ttft_s", "tpot_s", "avg_power_w"):
         if not (df[col] > 0).all():
             p.append(f"gpu_profile: {col} must be positive")
-    rel = (df["tpot_s"] * df["decode_tokens_per_s"] - df["batch_size"]).abs() / df["batch_size"]
-    if (rel > 1e-6).any():
-        p.append("gpu_profile: tpot_s * decode_tokens_per_s must equal batch_size")
+    # Holds by construction for the placeholder only: measured serving interleaves prefill work.
+    synth = df[df["is_synthetic"]]
+    rel = (synth["tpot_s"] * synth["decode_tokens_per_s"] - synth["batch_size"]).abs()
+    if (rel / synth["batch_size"] > 1e-6).any():
+        p.append("gpu_profile: placeholder tpot_s * decode_tokens_per_s must equal batch_size")
     if (df["avg_power_w"] > df["power_cap_w"] * 1.05).any():
         p.append("gpu_profile: average power above the cap (+5%)")
     return p
