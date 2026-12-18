@@ -12,25 +12,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from heatshift.experiments import figures
-from heatshift.experiments.figures import POLICY_NAMES
+from heatshift.experiments import common, figures
+from heatshift.experiments.common import (
+    MODE_NAMES,
+    POLICY_NAMES,
+    SERIES_NAMES,
+)
 from heatshift.forecasting import site as site_fc
 
-MODE_NAMES = {
-    "perfect": "Perfect forecast, one plan for the week",
-    "rolling_perfect": "Perfect forecast, re-planned hourly",
-    "rolling_lightgbm": "Real forecasts, LightGBM traffic",
-    "rolling_seasonal_naive": "Real forecasts, seasonal-naive traffic",
-}
-SERIES_NAMES = {
-    "int_prompt": "Interactive prompt tokens",
-    "int_output": "Interactive output tokens",
-    "int_peak": "Busiest 5 minutes of interactive tokens",
-    "batch_prompt": "Batch prompt tokens (cohort)",
-    "batch_output": "Batch output tokens (cohort)",
-}
 REAL_MODES = ("rolling_lightgbm", "rolling_seasonal_naive")
-VARIABLE_NAMES = {"temp_c": "Temperature", "rh_pct": "Relative humidity"}
 
 
 @dataclass
@@ -45,15 +35,7 @@ class ForecastFacts:
 
     def kept(self, metric: str = "facility_kwh", carbon: float = 0.0) -> pd.DataFrame:
         """Per site, policy and mode: change vs baseline and share of the perfect saving kept."""
-        s = self.summary[np.isclose(self.summary["carbon_price_usd_per_t"], carbon)]
-        s = s[s["policy"] != "baseline"]
-        col = f"{metric}_vs_baseline_pct"
-        perfect = s[s["mode"] == "perfect"].set_index(["site_id", "policy"])[col]
-        out = s[["site_id", "policy", "mode", col, "interactive_miss_pct", "batch_late_pct"]].copy()
-        ref = out.set_index(["site_id", "policy"]).index.map(perfect)
-        out["perfect"] = np.asarray(ref, dtype=float)
-        out["kept"] = np.where(out["perfect"] < 0, out[col] / out["perfect"], np.nan)
-        return out.rename(columns={col: "change"})
+        return common.kept(self.summary, metric, carbon)
 
 
 def load(results_dir: Path, site_names: dict[str, str]) -> ForecastFacts | None:
@@ -256,7 +238,7 @@ def write_figure(ff: ForecastFacts, out: Path) -> Path:
     k = ff.kept()
     rows = ff.summary[ff.summary["policy"] == "joint"]
     return figures.forecast_modes(
-        k[k["policy"] == "joint"], ff.site_names, MODE_NAMES, figures.stamp_text(rows), out
+        k[k["policy"] == "joint"], ff.site_names, MODE_NAMES, common.stamp_text(rows), out
     )
 
 

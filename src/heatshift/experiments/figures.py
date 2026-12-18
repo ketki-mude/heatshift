@@ -17,6 +17,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from heatshift.experiments.common import CHANGE_POLICIES, POLICY_NAMES
+
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 POLICY_COLOURS = {
     "joint": "#257de0",
@@ -25,14 +27,6 @@ POLICY_COLOURS = {
     "stacked": "#f2a600",
     "baseline": INK2,
 }
-POLICY_NAMES = {
-    "baseline": "Baseline",
-    "cap_only": "Caps only",
-    "shift_only": "Timing only",
-    "stacked": "Caps + timing (separate)",
-    "joint": "HeatShift (joint)",
-}
-CHANGE_POLICIES = ("joint", "cap_only", "shift_only", "stacked")
 DPI = 150
 
 plt.rcParams.update(
@@ -59,21 +53,6 @@ plt.rcParams.update(
         "savefig.facecolor": "white",
     }
 )
-
-
-def stamp_text(summary: pd.DataFrame) -> str:
-    """The footer every figure carries, from the flags of the rows it plots."""
-    parts = []
-    if summary["simulated"].all():
-        parts.append("SIMULATED: not measurements of a real data center.")
-    if summary["cap_results_provisional"].any():
-        ids = ", ".join(
-            sorted(summary.loc[summary["gpu_profile_is_synthetic"], "profile_id"].unique())
-        )
-        parts.append(f"PROVISIONAL: power-cap results rest on a placeholder GPU profile ({ids}).")
-    if summary["batch_labels_are_synthetic"].any():
-        parts.append("Batch labels synthetic.")
-    return " ".join(parts)
 
 
 def _finish(fig: plt.Figure, title: str, subtitle: str, stamp: str, path: Path) -> Path:

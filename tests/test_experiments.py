@@ -16,7 +16,7 @@ import pytest
 
 from heatshift import config
 from heatshift.engine.policies import POLICIES
-from heatshift.experiments import benchmark, figures, report
+from heatshift.experiments import benchmark, common, report
 from heatshift.paths import REPO_ROOT
 
 RESULTS = REPO_ROOT / "results"
@@ -130,10 +130,10 @@ def test_stamp_follows_flags():
             "batch_labels_are_synthetic": [False],
         }
     )
-    assert "PROVISIONAL" in figures.stamp_text(rows)
-    assert "SIMULATED" in figures.stamp_text(rows)
+    assert "PROVISIONAL" in common.stamp_text(rows)
+    assert "SIMULATED" in common.stamp_text(rows)
     measured = rows.assign(cap_results_provisional=False, gpu_profile_is_synthetic=False)
-    assert "PROVISIONAL" not in figures.stamp_text(measured)
+    assert "PROVISIONAL" not in common.stamp_text(measured)
 
 
 @pytest.fixture(scope="module")
