@@ -1,0 +1,18 @@
+# Only what the images need goes into the build context.
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+data
+profiler_runs
+notebooks
+ui/node_modules
+ui/dist
+results/figures
+*.duckdb
+*.duckdb.wal
