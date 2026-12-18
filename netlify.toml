@@ -1,0 +1,14 @@
+# Netlify build for the HeatShift dashboard (docs/deploy.md). Not deployed by this repository.
+# Set VITE_API_URL in the site's environment variables to the API's URL.
+[build]
+  base = "ui"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

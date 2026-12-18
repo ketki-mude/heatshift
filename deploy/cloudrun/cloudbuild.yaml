@@ -1,0 +1,34 @@
+# Cloud Build: build the API image and deploy it to Cloud Run (docs/deploy.md).
+# Run from the repository root:
+#   gcloud builds submit --config deploy/cloudrun/cloudbuild.yaml \
+#     --substitutions=_REGION=europe-west1,_REPO=heatshift,_CORS=https://<dashboard-origin>
+# Not run by this repository.
+substitutions:
+  _REGION: europe-west1
+  _REPO: heatshift
+  _SERVICE: heatshift-api
+  _CORS: ""
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - docker/api.Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/api:$BUILD_ID
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/api:$BUILD_ID"]
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/api:$BUILD_ID
+      - --region=${_REGION}
+      - --allow-unauthenticated
+      - --memory=512Mi
+      - --set-env-vars=^@^HEATSHIFT_CORS_ORIGINS=${_CORS}
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/api:$BUILD_ID
