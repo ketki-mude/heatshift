@@ -1,7 +1,7 @@
 # ============================================================================================
 #  PLACEHOLDER GPU PROFILE - NOT MEASURED.
 #  Used only until the Phase 2 profiler measures real curves on a rented A100 80GB SXM.
-#  Every row built from this file has is_synthetic = true and source "PLACEHOLDER...",
+#  Every row built from this file has is_synthetic = true and a source "PLACEHOLDER...",
 #  and every chart, table and UI view that depends on it must say so.
 # ============================================================================================
 
@@ -23,14 +23,25 @@ name = "Qwen/Qwen3-8B"
 precision = "bf16"   # 8,190,735,360 BF16 parameters (~16.4 GB), Hugging Face API, revision b968826
 
 [placeholder]
-source = "PLACEHOLDER: throughput ~ power^0.4, anchors estimated from A100 specs (not measured)"
-note = "Not measured. Throughput scales as (cap/400 W)^0.4 as specified in the project brief; published A100 inference measurements suggest a smaller exponent (~0.2-0.35, i.e. capping costs less throughput than assumed here). Anchor values are rough estimates from memory-bandwidth and compute limits. Replaced by Phase 2 measurements."
+# {exponent} is filled in per profile variant; every variant's source starts with "PLACEHOLDER".
+source = "PLACEHOLDER: throughput ~ power^{exponent}, anchors estimated from A100 specs (not measured)"
+note = "Not measured. Throughput scales as (cap/400 W)^exponent. Anchor values are rough estimates from memory-bandwidth and compute limits. Replaced by Phase 2 measurements."
 
 # Power caps to model, W. 100 W (the minimum limit) is left out: the power^0.4 rule is not
 # credible that deep (measurements show throughput falling much faster near 150 W).
 caps_w = [150, 200, 250, 300, 350, 400]
 batch_sizes = [1, 8, 16, 32, 64, 128]
+
+# Default exponent, from the project brief (decision D35). Conservative: it overstates the
+# throughput lost to capping, so it understates what power capping saves.
 power_exponent = 0.4
+# Sensitivity variants (decision D35). Published A100 inference measurements imply ~0.2-0.35:
+# - Patel et al., ASPLOS 2024 (DGX A100 80GB, frequency locking): "up to 20%" peak power
+#   reclaimed for "up to 7%" performance loss -> exponent <= ~0.33.
+# - Samsi et al., arXiv 2310.03003 (LLaMA-65B on 4x A100 80GB, caps relative to 250 W): token
+#   rate -5.9% to -6.9% at 175 W (0.7x) -> ~0.17-0.20; -13% to -18% at 150 W (0.6x) -> ~0.28-0.38.
+sensitivity_exponents = [0.2, 0.3]
+sensitivity_citation = "Exponents implied by Patel et al., 'Characterizing Power Management Opportunities for LLMs in the Cloud', ASPLOS 2024 (https://foci.uw.edu/papers/asplos24-llmpower.pdf), and Samsi et al., 'From Words to Watts: Benchmarking the Energy Costs of Large Language Model Inference', arXiv 2310.03003."
 
 # Anchors at the maximum cap (400 W). Rough estimates, NOT measurements:
 # - decode at batch 1 is memory-bound: reading ~16.4 GB of weights at 2,039 GB/s takes >= 8.0 ms

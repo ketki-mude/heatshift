@@ -18,7 +18,9 @@ TABLES = {
     "carbon": "Hourly grid carbon intensity per site, kg CO2/kWh, as a low-high range.",
     "grid_generation": "EIA-930 hourly net generation by fuel type per balancing authority.",
     "sites": "Sites: location, grid region, tariff, water price, water stress.",
-    "gpu_profile": "GPU profile per model, power cap, batch size. PLACEHOLDER until Phase 2.",
+    "gpu_profile": (
+        "GPU profile per variant, model, power cap, batch size. PLACEHOLDER until Phase 2."
+    ),
     "trace_alignment": "How the BurstGPT trace is mapped onto the calendar (an assumption).",
     "sources": "Provenance: URL, licence, citation, checksum and notes for every input.",
 }

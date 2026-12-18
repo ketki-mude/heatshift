@@ -47,17 +47,21 @@ def test_parse_open_meteo_checks_timezone_and_units(small_window):
         weather.parse_open_meteo(payload(temp_unit="°F"), PHOENIX, small_window, source="s")
 
 
-def test_placeholder_profile_follows_its_stated_rules():
+@pytest.mark.parametrize("exponent", [None, 0.2, 0.3])
+def test_placeholder_profile_follows_its_stated_rules(exponent):
     cfg = config.load("gpu_placeholder")
-    df = gpu_profile.placeholder_profile(cfg)
+    df = gpu_profile.placeholder_profile(cfg, exponent)
     p, g = cfg["placeholder"], cfg["gpu"]
+    e = p["power_exponent"] if exponent is None else exponent
     assert df["is_synthetic"].all()
     assert df["source"].str.startswith("PLACEHOLDER").all()
+    assert (df["power_exponent"] == e).all()
+    assert df["is_default"].all() == (exponent is None)
     assert len(df) == len(p["caps_w"]) * len(p["batch_sizes"])
     top = df[df["power_cap_w"] == g["max_power_limit_w"]].set_index("batch_size")
     for _, row in df.iterrows():
         ratio = row["decode_tokens_per_s"] / top.loc[row["batch_size"], "decode_tokens_per_s"]
-        assert ratio == pytest.approx((row["power_cap_w"] / g["max_power_limit_w"]) ** 0.4)
+        assert ratio == pytest.approx((row["power_cap_w"] / g["max_power_limit_w"]) ** e)
     assert np.allclose(df["tpot_s"] * df["decode_tokens_per_s"], df["batch_size"])
     assert np.allclose(df["ttft_s"] * df["prefill_tokens_per_s"], p["ref_prompt_tokens"])
     assert (df["avg_power_w"] == df["power_cap_w"]).all()
@@ -69,6 +73,26 @@ def test_placeholder_profile_rejects_caps_outside_limits():
     cfg["placeholder"]["caps_w"] = [50, 400]
     with pytest.raises(ValueError):
         gpu_profile.placeholder_profile(cfg)
+
+
+def test_build_gpu_profile_has_default_and_sensitivity_variants(offline_ctx):
+    cfg = config.load("gpu_placeholder")
+    df = gpu_profile.build_gpu_profile(offline_ctx, cfg)
+    p = cfg["placeholder"]
+    per_variant = len(p["caps_w"]) * len(p["batch_sizes"])
+    exponents = sorted([p["power_exponent"], *p["sensitivity_exponents"]])
+    assert sorted(df["power_exponent"].unique()) == exponents
+    assert len(df) == per_variant * len(exponents)
+    assert set(df.loc[df["is_default"], "power_exponent"]) == {p["power_exponent"]}
+    assert df.groupby("profile_id")["source"].nunique().eq(1).all()
+    assert set(df["source"]) <= {r.source for r in offline_ctx.sources}
+
+
+def test_build_gpu_profile_rejects_duplicate_exponents(offline_ctx):
+    cfg = config.load("gpu_placeholder")
+    cfg["placeholder"]["sensitivity_exponents"] = [0.2, cfg["placeholder"]["power_exponent"]]
+    with pytest.raises(ValueError):
+        gpu_profile.build_gpu_profile(offline_ctx, cfg)
 
 
 def test_build_gpu_profile_requires_placeholder_label(offline_ctx):

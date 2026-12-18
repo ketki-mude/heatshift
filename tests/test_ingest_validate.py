@@ -90,6 +90,8 @@ def problems_after(frames, window, table, change):
         ("gpu_profile", lambda d: d.assign(is_synthetic=False), "placeholder rows"),
         ("gpu_profile", lambda d: d.assign(tpot_s=d["tpot_s"] * 2), "tpot_s * decode"),
         ("sites", lambda d: d.assign(aqueduct_bws_score=7.0), "aqueduct_bws_score"),
+        ("gpu_profile", lambda d: pd.concat([d, d]), "duplicate (profile_id"),
+        ("gpu_profile", lambda d: d.assign(is_default=False), "must be the default"),
     ],
 )
 def test_each_check_catches_its_problem(frames, small_window, table, change, expected):

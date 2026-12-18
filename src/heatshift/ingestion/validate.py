@@ -115,8 +115,10 @@ def check_gpu_profile(df: pd.DataFrame) -> list[str]:
     placeholder = df["source"].str.startswith("PLACEHOLDER")
     if not df.loc[placeholder, "is_synthetic"].all():
         p.append("gpu_profile: placeholder rows must have is_synthetic = True")
-    if df.duplicated(["model", "gpu", "power_cap_w", "batch_size"]).any():
-        p.append("gpu_profile: duplicate (model, gpu, power_cap_w, batch_size)")
+    if df.duplicated(["profile_id", "model", "gpu", "power_cap_w", "batch_size"]).any():
+        p.append("gpu_profile: duplicate (profile_id, model, gpu, power_cap_w, batch_size)")
+    if df.loc[df["is_default"], "profile_id"].nunique() != 1:
+        p.append("gpu_profile: exactly one profile_id must be the default")
     for col in ("prefill_tokens_per_s", "decode_tokens_per_s", "ttft_s", "tpot_s", "avg_power_w"):
         if not (df[col] > 0).all():
             p.append(f"gpu_profile: {col} must be positive")
