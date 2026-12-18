@@ -147,6 +147,15 @@
     },
     {
       "dataset": "carbon",
+      "source": "sg_gef_2024",
+      "title": "Singapore Grid Emission Factor 2024 (average operating margin, EMA)",
+      "url": "https://www.nccs.gov.sg/singapores-climate-action/mitigation-efforts/power/",
+      "licence": "Published statistic (Singapore Government)",
+      "citation": "National Climate Change Secretariat Singapore: Grid Emission Factor 'fallen from 0.409 kgCO2/kWh in 2019 to 0.402 kgCO2/kWh in 2024' (source: Energy Market Authority)",
+      "is_synthetic": false
+    },
+    {
+      "dataset": "carbon",
       "source": "eia930:BPAT",
       "title": "EIA-930 Hourly Electric Grid Monitor: net generation by fuel type (BPAT)",
       "url": "https://www.eia.gov/opendata/browser/electricity/rto/fuel-type-data",
@@ -155,13 +164,13 @@
       "is_synthetic": false
     },
     {
-      "dataset": "carbon",
-      "source": "sg_gef_2024",
-      "title": "Singapore Grid Emission Factor 2024 (average operating margin, EMA)",
-      "url": "https://www.nccs.gov.sg/singapores-climate-action/mitigation-efforts/power/",
-      "licence": "Published statistic (Singapore Government)",
-      "citation": "National Climate Change Secretariat Singapore: Grid Emission Factor 'fallen from 0.409 kgCO2/kWh in 2019 to 0.402 kgCO2/kWh in 2024' (source: Energy Market Authority)",
-      "is_synthetic": false
+      "dataset": "gpu_profile",
+      "source": "PLACEHOLDER: throughput ~ power^0.3, anchors estimated from A100 specs (not measured)",
+      "title": "Placeholder GPU profile, power exponent 0.3 (not measured)",
+      "url": "config/gpu_placeholder.toml",
+      "licence": "n/a",
+      "citation": "NVIDIA A100 datasheet (https://www.nvidia.com/en-us/data-center/a100/); min power limit: NVIDIA forum 184219, NERSC docs; idle: arXiv 2605.23918 (preprint)",
+      "is_synthetic": true
     },
     {
       "dataset": "gpu_profile",
@@ -176,15 +185,6 @@
       "dataset": "gpu_profile",
       "source": "PLACEHOLDER: throughput ~ power^0.2, anchors estimated from A100 specs (not measured)",
       "title": "Placeholder GPU profile, power exponent 0.2 (not measured)",
-      "url": "config/gpu_placeholder.toml",
-      "licence": "n/a",
-      "citation": "NVIDIA A100 datasheet (https://www.nvidia.com/en-us/data-center/a100/); min power limit: NVIDIA forum 184219, NERSC docs; idle: arXiv 2605.23918 (preprint)",
-      "is_synthetic": true
-    },
-    {
-      "dataset": "gpu_profile",
-      "source": "PLACEHOLDER: throughput ~ power^0.3, anchors estimated from A100 specs (not measured)",
-      "title": "Placeholder GPU profile, power exponent 0.3 (not measured)",
       "url": "config/gpu_placeholder.toml",
       "licence": "n/a",
       "citation": "NVIDIA A100 datasheet (https://www.nvidia.com/en-us/data-center/a100/); min power limit: NVIDIA forum 184219, NERSC docs; idle: arXiv 2605.23918 (preprint)",
@@ -219,11 +219,11 @@
     },
     {
       "dataset": "requests",
-      "source": "burstgpt_v2.0",
-      "title": "BurstGPT: real-world LLM serving trace (Azure OpenAI GPT-3.5 / GPT-4), first 2 months",
-      "url": "https://github.com/HPMLL/BurstGPT/releases/download/v2.0/BurstGPT_1.csv",
+      "source": "azure_llm_inference_2023:azure_conv",
+      "title": "Azure LLM Inference Trace 2023 (sample collected 11 Nov 2023)",
+      "url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/790921015d50dd6aae7f7e47f39ba0e235ad6b08/data/AzureLLMInferenceTrace_conv.csv",
       "licence": "CC-BY-4.0",
-      "citation": "Wang, Y. et al. BurstGPT: A Real-World Workload Dataset to Optimize LLM Serving Systems. KDD '25. https://doi.org/10.1145/3711896.3737413",
+      "citation": "Patel, P. et al. Splitwise: Efficient generative LLM inference using phase splitting. ISCA 2024.",
       "is_synthetic": false
     },
     {
@@ -237,11 +237,11 @@
     },
     {
       "dataset": "requests",
-      "source": "azure_llm_inference_2023:azure_conv",
-      "title": "Azure LLM Inference Trace 2023 (sample collected 11 Nov 2023)",
-      "url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/790921015d50dd6aae7f7e47f39ba0e235ad6b08/data/AzureLLMInferenceTrace_conv.csv",
+      "source": "burstgpt_v2.0",
+      "title": "BurstGPT: real-world LLM serving trace (Azure OpenAI GPT-3.5 / GPT-4), first 2 months",
+      "url": "https://github.com/HPMLL/BurstGPT/releases/download/v2.0/BurstGPT_1.csv",
       "licence": "CC-BY-4.0",
-      "citation": "Patel, P. et al. Splitwise: Efficient generative LLM inference using phase splitting. ISCA 2024.",
+      "citation": "Wang, Y. et al. BurstGPT: A Real-World Workload Dataset to Optimize LLM Serving Systems. KDD '25. https://doi.org/10.1145/3711896.3737413",
       "is_synthetic": false
     },
     {
@@ -300,15 +300,6 @@
     },
     {
       "dataset": "weather",
-      "source": "open_meteo_era5:phoenix",
-      "title": "Open-Meteo Historical Weather API (ERA5 reanalysis)",
-      "url": "https://archive-api.open-meteo.com/v1/archive",
-      "licence": "CC-BY-4.0 (Open-Meteo); contains modified Copernicus Climate Change Service information",
-      "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. ECMWF. https://doi.org/10.24381/cds.adbb2d47",
-      "is_synthetic": false
-    },
-    {
-      "dataset": "weather",
       "source": "open_meteo_era5:the_dalles",
       "title": "Open-Meteo Historical Weather API (ERA5 reanalysis)",
       "url": "https://archive-api.open-meteo.com/v1/archive",
@@ -323,6 +314,42 @@
       "url": "https://archive-api.open-meteo.com/v1/archive",
       "licence": "CC-BY-4.0 (Open-Meteo); contains modified Copernicus Climate Change Service information",
       "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. ECMWF. https://doi.org/10.24381/cds.adbb2d47",
+      "is_synthetic": false
+    },
+    {
+      "dataset": "weather",
+      "source": "open_meteo_era5:phoenix",
+      "title": "Open-Meteo Historical Weather API (ERA5 reanalysis)",
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "licence": "CC-BY-4.0 (Open-Meteo); contains modified Copernicus Climate Change Service information",
+      "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. ECMWF. https://doi.org/10.24381/cds.adbb2d47",
+      "is_synthetic": false
+    },
+    {
+      "dataset": "weather_forecast",
+      "source": "open_meteo_previous_runs:ecmwf_ifs025:phoenix",
+      "title": "Open-Meteo Previous Runs API (archived ECMWF IFS 0.25 deg forecasts)",
+      "url": "https://previous-runs-api.open-meteo.com/v1/forecast",
+      "licence": "CC-BY-4.0 (Open-Meteo; model providers' terms: https://open-meteo.com/en/licence)",
+      "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; forecasts: ECMWF IFS (open data)",
+      "is_synthetic": false
+    },
+    {
+      "dataset": "weather_forecast",
+      "source": "open_meteo_previous_runs:ecmwf_ifs025:the_dalles",
+      "title": "Open-Meteo Previous Runs API (archived ECMWF IFS 0.25 deg forecasts)",
+      "url": "https://previous-runs-api.open-meteo.com/v1/forecast",
+      "licence": "CC-BY-4.0 (Open-Meteo; model providers' terms: https://open-meteo.com/en/licence)",
+      "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; forecasts: ECMWF IFS (open data)",
+      "is_synthetic": false
+    },
+    {
+      "dataset": "weather_forecast",
+      "source": "open_meteo_previous_runs:ecmwf_ifs025:singapore",
+      "title": "Open-Meteo Previous Runs API (archived ECMWF IFS 0.25 deg forecasts)",
+      "url": "https://previous-runs-api.open-meteo.com/v1/forecast",
+      "licence": "CC-BY-4.0 (Open-Meteo; model providers' terms: https://open-meteo.com/en/licence)",
+      "citation": "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; forecasts: ECMWF IFS (open data)",
       "is_synthetic": false
     }
   ]

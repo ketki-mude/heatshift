@@ -100,6 +100,15 @@ def records(df: pd.DataFrame) -> list[dict]:
     return json.loads(df.to_json(orient="records", double_precision=10, date_format="iso"))
 
 
+def _hour_index(hourly: pd.DataFrame) -> pd.DataFrame:
+    """`hour` in the results is the site-local timestamp; serve it as `ts_local` (text) and
+    `hour` as the index from the start of the analysis week (0, 1, ...)."""
+    h = hourly.sort_values(["run_id", "policy", "hour"], kind="stable").copy()
+    h["ts_local"] = h["hour"].dt.strftime("%Y-%m-%dT%H:%M")
+    h["hour"] = h.groupby(["run_id", "policy"]).cumcount()
+    return h
+
+
 @dataclass(frozen=True)
 class ResultsStore:
     meta: dict
@@ -126,12 +135,12 @@ class ResultsStore:
                 " the committed results/"
             )
         summary = pd.read_parquet(results_dir / "summary.parquet")
-        hourly = pd.read_parquet(results_dir / "hourly.parquet")
+        hourly = _hour_index(pd.read_parquet(results_dir / "hourly.parquet"))
         fs = opt("forecast_summary.parquet")
         return cls(
             meta=json.loads((results_dir / "meta.json").read_text()),
             summary=summary[_summary_columns(summary)],
-            hourly=hourly[[*HOURLY_COLUMNS, "run_id"]],
+            hourly=hourly[[*HOURLY_COLUMNS, "ts_local", "run_id"]],
             forecast_summary=None if fs is None else fs[_summary_columns(fs, FORECAST_COLUMNS)],
             forecast_accuracy=opt("forecast_accuracy.parquet"),
             forecast_hourly=opt("forecast_hourly.parquet"),

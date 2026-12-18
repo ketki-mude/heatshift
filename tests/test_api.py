@@ -119,6 +119,16 @@ def test_hourly_adds_up_to_the_summary(client, summary):
     assert np.allclose(got.loc[want.index, "water_l"], want["water_l"], rtol=1e-9)
 
 
+def test_hourly_hours_are_consecutive_from_the_week_start(client, summary):
+    run = summary[summary["run_group"] == "grid"]["run_id"].iloc[0]
+    rows = pd.DataFrame(client.get("/api/hourly", params={"run_id": run}).json()["rows"])
+    for _, g in rows.groupby("policy"):
+        assert list(g["hour"]) == list(range(len(g)))
+        ts = pd.to_datetime(g["ts_local"])
+        assert (ts.diff().dropna() == pd.Timedelta(hours=1)).all()
+        assert g["in_week"].iloc[0] and not g["in_week"].iloc[-1]
+
+
 def test_hourly_policy_filter_and_unknown_run(client, summary):
     run = summary["run_id"].iloc[0]
     r = client.get("/api/hourly", params={"run_id": run, "policy": ["baseline", "joint"]}).json()
