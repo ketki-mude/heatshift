@@ -10,6 +10,8 @@ Heat-aware LLM inference orchestrator. Portfolio project: credibility depends on
 - Ask before adding any dependency that is not already in `pyproject.toml` or the fixed tech
   stack. Do NOT use PostgreSQL, Kafka, Kubernetes, Redis, Next.js, CP-SAT or RL.
 - Secrets come only from environment variables (`.env`, git-ignored; `.env.example` committed).
+  The EIA and OpenEI keys travel as URL parameters: never print request URLs or enable httpx
+  INFO logging; use `heatshift.ingestion.common.get` and `configure_logging`.
 - Agreed decisions and open questions are logged in `docs/decisions.md`. Add new ones there.
 
 ## Honesty rules
@@ -28,6 +30,7 @@ make install   # uv sync
 make test      # uv run pytest
 make lint      # ruff check + ruff format --check (what CI runs)
 make fmt       # auto-fix
+make data      # download + validate all inputs (needs .env keys)
 ```
 
 macOS needs `brew install libomp` for LightGBM. Pytest markers: `data` (needs `make data`),

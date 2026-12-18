@@ -2,7 +2,7 @@
 
 Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours.
 
-> **Status: Phase 0 (project setup) complete.** Nothing else is implemented yet and there are no results.
+> **Status: Phase 1 (data pipeline) in review.** No simulation exists yet and there are no results.
 > Every number that later appears in this README is written by a script, never by hand
 > (see [Results](#results)).
 
@@ -56,10 +56,11 @@ sudo apt-get install libgomp1              # Debian/Ubuntu (usually already pres
 make install    # create .venv with the package and dev tools
 make test       # run the tests
 make lint       # ruff checks, as in CI
-cp .env.example .env   # then add your free OpenEI and EIA API keys (needed from Phase 1)
+cp .env.example .env   # then add your free OpenEI and EIA API keys
+make data       # download, clean and validate all inputs -> data/heatshift.duckdb
 ```
 
-`make data`, `make profile`, `make benchmark` and `make dev` arrive in Phases 1, 2, 4 and 6.
+`make profile`, `make benchmark` and `make dev` arrive in Phases 2, 4 and 6.
 
 ## Repository layout
 
@@ -84,7 +85,7 @@ ui/             React + TypeScript app
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Setup: packaging, CI, Makefile, skeleton | Done |
-| 1 | Data pipeline: download, clean, validate, DuckDB | Planned |
+| 1 | Data pipeline: download, clean, validate, DuckDB | In review |
 | 2 | GPU profiler for vLLM power-cap x batch-size sweeps | Planned |
 | 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Planned |
 | 4 | Benchmark grid, figures, generated RESULTS.md | Planned |

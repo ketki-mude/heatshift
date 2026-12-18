@@ -19,8 +19,9 @@ project is built; each item says where it applies.
   traffic at that scale could have a different shape.
 - **Trace and model mismatch.** BurstGPT records requests to GPT-family models on Azure OpenAI;
   HeatShift serves them with Qwen3-8B (and Nemotron Nano 9B v2) GPU profiles.
-- **Calendar alignment.** The trace is mapped onto 15–21 July 2024 by weekday and hour of day,
-  not by its real dates.
+- **Calendar alignment.** The trace has no dates. Its weekdays are inferred from the weekly
+  pattern of chat traffic, and it is mapped onto 15–21 July 2024 by weekday and hour of day. The
+  trace's own time zone is unknown; its hours are treated as each site's local hours.
 - **Synthetic batch labels.** Which requests are deferrable batch work is not in the trace; it is
   assigned by a documented rule and marked synthetic.
 - **Placeholder GPU profile** until real profiling exists (Phase 2). Results that depend on it are
@@ -28,9 +29,22 @@ project is built; each item says where it applies.
 
 ## Model of costs
 
-- **No demand charges.** Tariffs' $/kW demand charges are left out of the planner objective;
-  peak facility kW is reported separately.
-- **Singapore grid carbon** is an annual average, not hourly.
+- **No demand charges.** Tariffs' $/kW demand charges (and Singapore's contracted-capacity
+  charges) are left out of the planner objective; peak facility kW is reported separately.
+- **Tariffs are simplified.** Only first-tier energy charges are used; public holidays are not
+  applied. The Dalles' URDB tariff entry dates from 2013 (see `docs/decisions.md`). Singapore uses
+  a published regulated tariff converted at a yearly average exchange rate, not a real contract.
+- **Grid carbon is generation-based** for each balancing authority: electricity imported from
+  neighbouring regions is not counted, and EIA's "other" generation is counted as zero-carbon.
+  **Singapore grid carbon** is an annual average, not hourly.
+- **One water price per site.** Phoenix's summer rate is used for the whole data window.
+- **Water stress for Singapore** from Aqueduct describes a mostly Malaysian sub-basin and does not
+  reflect Singapore's imported, recycled and desalinated supply.
+
+## Weather
+
+- **Reanalysis, not on-site measurements.** ERA5 has about 25 km resolution, so values describe
+  the surrounding grid cell, not the facility's air intake.
 
 ## Forecasts
 
