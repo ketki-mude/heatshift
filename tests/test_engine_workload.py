@@ -1,5 +1,7 @@
 """Workload: batch labels, per-step tokens, scaling, and the GPU model."""
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -120,6 +122,28 @@ def test_peak_scaling_puts_the_busiest_step_at_the_requested_headroom():
     w = wl.scale_load(build_small(), g, 4, 0.8, "peak", 0.85)
     assert wl.peak_interactive_utilisation(w, g, 4) == pytest.approx(0.8 * 0.85)
     assert w.load_basis == "peak" and w.load == 0.8
+
+
+@pytest.mark.parametrize("load", [0.6, 1.0])
+def test_headroom_load_at_peak_basis_never_exceeds_the_headroom(load):
+    g = gpu_model()
+    w = wl.scale_load(build_small(), g, 4, load, "peak", 0.85)
+    h = wl.interactive_headroom_load(w, g, 4, 0.85)
+    assert len(h) == w.n_week_steps
+    assert h.max() == pytest.approx(load)
+    assert not (h > 1 + 1e-9).any()
+
+
+def test_headroom_load_scales_with_the_traffic():
+    g = gpu_model()
+    w = wl.scale_load(build_small(), g, 4, 1.0, "peak", 0.85)
+    h = wl.interactive_headroom_load(w, g, 4, 0.85)
+    w2 = dataclasses.replace(
+        w, interactive_prompt=2 * w.interactive_prompt, interactive_output=2 * w.interactive_output
+    )
+    double = wl.interactive_headroom_load(w2, g, 4, 0.85)
+    assert np.allclose(double, 2 * h)
+    assert (double > 1 + 1e-9).any()
 
 
 def test_average_scaling_hits_the_full_power_utilisation():

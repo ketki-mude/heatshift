@@ -19,7 +19,7 @@ Same variables, constraints, costs and penalties as engine.planner (tested again
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import highspy
 import numpy as np
@@ -181,6 +181,14 @@ def perfect_forecasts(w: Workload, gpu: GpuModel, kappa: np.ndarray, window: int
     gb = np.zeros((H, C))
     gb[: pi.n_cohorts] = pi.g_batch
     return from_hourly("perfect", kappa_rows(kappa, window), pi.g_int, pi.g_int_peak, gb, window)
+
+
+def with_peak_margin(fc: Forecasts, margin: float) -> Forecasts:
+    """Plan headroom for (1 + margin) x the forecast busiest step (D63): a safety margin for
+    traffic forecasts that miss peaks. Nothing else in the forecast changes."""
+    if not margin >= 0:
+        raise ValueError("the peak margin must be >= 0")
+    return replace(fc, g_int_peak=fc.g_int_peak * (1.0 + margin))
 
 
 def kappa_rows(kappa: np.ndarray, window: int) -> np.ndarray:

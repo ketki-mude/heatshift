@@ -32,6 +32,7 @@ from heatshift.engine.workload import (
     Workload,
     build_workload,
     full_power_utilisation,
+    interactive_headroom_load,
     load_requests,
     scale_load,
 )
@@ -141,6 +142,7 @@ def run(sc: Scenario) -> ScenarioResult:
     )
     kappa = cost_per_it_kwh(site, cool["pue"].to_numpy(), cool["wue_l_per_kwh"].to_numpy(), econ)
 
+    headroom_load = interactive_headroom_load(workload, gpu, n_gpus, u_max)
     pi = plan_inputs(workload, gpu, n_gpus)
     plans = policies.plan_all(pi, gpu, kappa, settings, sc.policies)
     sims = {name: simulate(workload, gpu, plan, n_gpus, u_max) for name, plan in plans.items()}
@@ -153,6 +155,8 @@ def run(sc: Scenario) -> ScenarioResult:
             "load_basis": sc.load_basis,
             "load": sc.load,
             "full_power_utilisation_pct": 100 * full_power_utilisation(workload, gpu, n_gpus),
+            "peak_step_headroom_pct": 100 * float(headroom_load.max()),
+            "steps_over_headroom_pct": 100 * float((headroom_load > 1 + 1e-9).mean()),
             "batch_share": sc.batch_share,
             "batch_share_achieved": workload.batch_share,
             "labelling": workload.labelling,

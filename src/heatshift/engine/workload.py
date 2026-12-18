@@ -251,6 +251,14 @@ def peak_interactive_utilisation(w: Workload, gpu: GpuModel, n_gpus: int) -> flo
     return float(gs[:, gpu.max_cap_index].max() / (n_gpus * w.step_s))
 
 
+def interactive_headroom_load(w: Workload, gpu: GpuModel, n_gpus: int, u_max: float) -> np.ndarray:
+    """Per 5-minute step of the week: interactive GPU-seconds at full power as a share of the
+    latency headroom (u_max x capacity). Above 1, no cap or timing serves that step on time."""
+    week = slice(0, w.n_week_steps)
+    gs = gpu.gpu_seconds(w.interactive_prompt[week], w.interactive_output[week], "interactive")
+    return gs[:, gpu.max_cap_index] / (u_max * n_gpus * w.step_s)
+
+
 def scale_load(
     w: Workload, gpu: GpuModel, n_gpus: int, load: float, basis: str, u_max: float
 ) -> Workload:

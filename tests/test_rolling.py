@@ -79,6 +79,30 @@ def rolled_wrong(case, request):  # noqa: F811
     return rolling.run_all(case.w, case.gpu, case.pi, fc, SETTINGS)
 
 
+@pytest.mark.parametrize("margin", [-0.1, float("nan")])
+def test_peak_margin_must_be_non_negative(case, margin):  # noqa: F811
+    fc = rolling.perfect_forecasts(case.w, case.gpu, case.cost, WINDOW)
+    with pytest.raises(ValueError):
+        rolling.with_peak_margin(fc, margin)
+
+
+def test_peak_margin_scales_only_the_busiest_step_forecast(case):  # noqa: F811
+    fc = rolling.perfect_forecasts(case.w, case.gpu, case.cost, WINDOW)
+    m = rolling.with_peak_margin(fc, 0.5)
+    assert np.allclose(m.g_int_peak, 1.5 * fc.g_int_peak)
+    assert np.array_equal(m.g_int, fc.g_int) and np.array_equal(m.g_batch, fc.g_batch)
+    assert np.array_equal(m.kappa, fc.kappa)
+    assert np.array_equal(rolling.with_peak_margin(fc, 0.0).g_int_peak, fc.g_int_peak)
+
+
+@pytest.fixture(scope="module")
+def rolled_margin(case):  # noqa: F811
+    fc = rolling.with_peak_margin(
+        _wrong(rolling.perfect_forecasts(case.w, case.gpu, case.cost, WINDOW), 0.5, 1.0), 1.0
+    )
+    return rolling.run_all(case.w, case.gpu, case.pi, fc, SETTINGS)
+
+
 def _conserved(sim, w):
     assert sim.interactive_served.sum() + sim.unserved_interactive == pytest.approx(
         w.interactive_prompt.sum() + w.interactive_output.sum(), rel=1e-9
@@ -97,6 +121,11 @@ def test_rolling_runs_conserve_work_and_respect_capacity(case, rolled, name):  #
 @pytest.mark.parametrize("name", rolling.ROLLING_POLICIES)
 def test_wrong_forecasts_still_conserve_work(case, rolled_wrong, name):  # noqa: F811
     _conserved(rolled_wrong[name], case.w)
+
+
+@pytest.mark.parametrize("name", rolling.ROLLING_POLICIES)
+def test_a_peak_margin_still_conserves_work(case, rolled_margin, name):  # noqa: F811
+    _conserved(rolled_margin[name], case.w)
 
 
 def test_rolling_plan_is_complete_and_never_runs_work_early(case):  # noqa: F811
