@@ -25,21 +25,27 @@ project is built; each item says where it applies.
 - **Synthetic batch labels.** Which requests are deferrable batch work is not in the trace; it is
   assigned by a documented rule and marked synthetic.
 - **Placeholder GPU profile** until real profiling exists (Phase 2). Results that depend on it are
-  labelled.
+  labelled. Its power exponent (0.4) is conservative; sensitivity runs use 0.2 and 0.3 (D35).
 
 ## Model of costs
 
 - **No demand charges.** Tariffs' $/kW demand charges (and Singapore's contracted-capacity
   charges) are left out of the planner objective; peak facility kW is reported separately.
 - **Tariffs are simplified.** Only first-tier energy charges are used; public holidays are not
-  applied. The Dalles' URDB tariff entry dates from 2013 (see `docs/decisions.md`). Singapore uses
-  a published regulated tariff converted at a yearly average exchange rate, not a real contract.
+  applied. The Dalles has a flat rate (no time-of-use), entered by hand from the utility's 2024
+  schedule rather than OpenEI (decision D32). Singapore uses a published regulated tariff
+  converted at a yearly average exchange rate, not a real contract.
 - **Grid carbon is generation-based** for each balancing authority: electricity imported from
-  neighbouring regions is not counted, and EIA's "other" generation is counted as zero-carbon.
-  **Singapore grid carbon** is an annual average, not hourly.
+  neighbouring regions is not counted. EIA's "other" generation has unknown carbon (in Phoenix in
+  2024 it was most likely evening battery discharge, inferred from EIA data), so intensity is
+  reported as a range (decision D34). The carbon of battery output really depends on the energy used to charge it,
+  which this method cannot trace. **Singapore grid carbon** is an annual average, not hourly.
 - **One water price per site.** Phoenix's summer rate is used for the whole data window.
-- **Water stress for Singapore** from Aqueduct describes a mostly Malaysian sub-basin and does not
-  reflect Singapore's imported, recycled and desalinated supply.
+- **Water stress for Singapore** uses an older, country-level Aqueduct score (2.1, baseline 2010,
+  "Extremely high") because Aqueduct 4.0 has no country score for Singapore and its sub-basin
+  score ("Low") describes a mostly Malaysian basin (decision D33). Neither reflects how
+  Singapore's imported, recycled and desalinated supply is managed. A sensitivity run uses the
+  sub-basin score.
 
 ## Weather
 

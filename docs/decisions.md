@@ -31,7 +31,7 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D18 | Power caps | Set with `nvidia-smi` on the host (needs root), not from inside the container. The profiler always restores the original power limit. |
 | D19 | System libraries | LightGBM's OpenMP runtime is installed explicitly: `brew install libomp` on macOS, `libgomp1` in CI on Ubuntu. |
 
-## 2026-12-17: Phase 1 (data pipeline), for review
+## 2026-12-17: Phase 1 (data pipeline), accepted in review
 
 | # | Topic | Decision |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D22 | Trace week | The latest full Monday–Sunday week with 24 h of trace after it is mapped onto 15–21 July 2024 (trace days 47–53). This rule does not look at volume. The whole trace then covers 29 May – 28 July 2024. |
 | D23 | Data window | Weather, prices and carbon cover 27 May – 31 July 2024 (site-local dates), so the earlier weeks can be used for forecasting in Phase 5. |
 | D24 | Weather model | Open-Meteo with a fixed `era5` model (not "best match", which can change over time). |
-| D25 | US tariffs | Phoenix: APS E-35 (Extra Large General Service TOU, Primary), the largest-customer TOU tariff in force on 15 July 2024. The Dalles: Northern Wasco County PUD Schedule 300 from URDB (see open question). Energy charges only. |
+| D25 | US tariffs | Phoenix: APS E-35 (Extra Large General Service TOU, Primary), the largest-customer TOU tariff in force on 15 July 2024. The Dalles: Northern Wasco County PUD Schedule 300 (source changed by D32). Energy charges only. |
 | D26 | Singapore tariff | SP Group regulated High Tension Large tariff for Q3 2024 (peak 07:00–23:00), before GST, at 1.336 SGD/USD (IRS 2024 average). |
 | D27 | EIA timestamps | API hours are hour-ending (verified against the bulk files) and are shifted to hour-start. |
 | D28 | Carbon method | Generation-based intensity per balancing authority, using EIA FAQ 2023 emission factors (coal 2.31, gas 0.96, petroleum 2.46 lb/kWh). Storage and unknown types are excluded; imports are ignored. Singapore: 2024 grid emission factor of 0.402 kg/kWh, constant. |
@@ -48,20 +48,31 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D30 | Placeholder GPU | A100 80GB SXM: 400 W maximum and 100 W minimum power limit (cited), idle 75 W (preprint measurement). Caps 150–400 W; 100 W is excluded because the power^0.4 rule is not credible that low. Starting values are rough estimates from datasheet bandwidth and compute specs. All rows are labelled PLACEHOLDER. |
 | D31 | Secrets in logs | The EIA and OpenEI keys travel as URL parameters, so httpx request logging is silenced. A test checks that a key never reaches the logs. |
 
+## 2026-12-17: Phase 1 review
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D32 | The Dalles price | **Deliberate deviation from the brief** (which takes US tariffs from OpenEI URDB). Use the utility's own 2024 rate: Northern Wasco County PUD Primary Service, Schedule 300, energy charge $0.03780/kWh "on all accounts billed after May 1, 2024" (rate schedule revised 5 Dec 2023, PDF page 12). The PUD's only URDB entries date from 2013; that entry (539fb7f0ec4f024bc1dc11c7, $0.0341/kWh) is kept in the docs for reference only. The rate is **flat** (no time-of-use periods): moving work between hours at The Dalles changes no energy price, but can still save cooling energy and water and change carbon. |
+| D33 | Singapore water stress | Use WRI's country-level baseline water stress score for Singapore, **5.0 ("Extremely high (>80%)")**, not the sub-basin score. The sub-basin (`444055-SGP.3_1-2336`) is mostly southern Johor in Malaysia, and Aqueduct does not model inter-basin transfers, so it misses Singapore's imported water, NEWater and desalination. For a site, the sub-basin is normally the right level; Singapore is the documented exception. **Source correction:** Aqueduct 4.0 (2023) and 3.0 (2019) give Singapore NoData at country level (checked in the 4.0 rankings file: sheet `country_baseline`, every bws weighting -9999). The score therefore comes from the latest WRI country ranking that has one: Luo, Young & Reig (2015), *Aqueduct Projected Water Stress Country Rankings*, Table A2, "Country Water Stress Ranking for 2010 using Updated Aqueduct Global Maps 2.1": Singapore 5.00 (all sectors). This mixes Aqueduct versions (2.1 for Singapore, 4.0 sub-basins for the other sites). A sensitivity run uses the 4.0 sub-basin score ("Low", 0.0), kept in `sites.aqueduct_*`. |
+| D34 | Carbon range | Grid carbon is a range. `kg_co2_per_kwh_low` counts EIA's "other" (`OTH`) as zero-carbon; `kg_co2_per_kwh_high` gives it the natural-gas factor. Both are reported, and **any carbon-saving claim uses the bound that gives the smaller saving**. What `OTH` is: EIA defines it only as "all other energy sources", also used to mask generation for confidentiality. In AZPS it is never negative, sits near 30 MWh at night and peaks at about 380 MWh at 19:00–20:00 local, just after solar falls. In 2024 no balancing authority reported storage separately in EIA-930; when AZPS switched to the new storage codes on 19 March 2025, its `OTH` fell to a flat ~30 MW and a battery series appeared (checked in EIA's 2025 Jan–Jun bulk file). So AZPS `OTH` in 2024 was mainly evening battery discharge on top of ~30 MW of steady other generation (an inference from EIA data; EIA does not state it). BPAT `OTH` is flat through the day (~140 MWh), which does not look like storage. |
+| D35 | Power exponent | Keep throughput ~ power^0.4 as the placeholder default. It overstates the throughput lost to capping, so it understates capping savings: the conservative direction. Sensitivity variants at 0.2 and 0.3 are in the `gpu_profile` table (`profile_id` `placeholder_p0.2`, `placeholder_p0.3`; `is_default` marks 0.4), based on the exponents implied by Patel et al. (ASPLOS 2024) and Samsi et al. (arXiv 2310.03003). Real profiling (Phase 2) replaces all three. |
+
+### Sensitivity runs agreed so far (to implement in Phase 4)
+
+- Singapore water stress: sub-basin score (0.0, "Low") instead of the country score (D33).
+- GPU power exponent: 0.2 and 0.3 instead of 0.4 (D35), while the profile is a placeholder.
+- Grid carbon: every result at both bounds (D34); claims use the less favourable one.
+- Carbon price: EPA social cost of carbon (D11).
+
+## Deviations from the brief
+
+- **D32:** The Dalles' electricity price comes from the utility's own 2024 rate schedule, not
+  OpenEI URDB, because URDB's only entries for the utility date from 2013.
+- **D33:** Singapore's water-stress weight comes from an older Aqueduct version (2.1, country
+  level) because Aqueduct 4.0 gives Singapore no country score and its sub-basin score does not
+  describe Singapore's water supply.
+
 ## Open
 
-- **The Dalles electricity price.** The URDB entry for Northern Wasco County PUD Schedule 300
-  dates from 2013 ($0.0341/kWh). The PUD's own schedule for bills after 1 May 2024 is
-  $0.03780/kWh (~11% higher). Keep URDB, as the brief specifies, or enter the 2024 published rate
-  by hand with its citation? The rate is flat, so this changes costs at The Dalles but not the
-  timing incentives.
-- **Singapore water-stress weight.** Aqueduct's sub-basin value is "Low", but that sub-basin is
-  mostly in Malaysia and ignores imported water, NEWater and desalination; WRI gives Singapore no
-  country score. Options: use the Aqueduct value as is (with the caveat), or set a documented
-  override for Singapore. Decide before Phase 3, where the stress weight is applied.
-- **"Other" generation.** EIA's `OTH` fuel type is counted as zero-carbon; it reaches about 15% of
-  AZPS generation in some hours. Alternative: give it the natural-gas factor as an upper bound.
-- **Power exponent.** The brief's throughput ~ power^0.4 is kept. Published A100 inference
-  measurements fit about 0.2–0.35, so the placeholder exaggerates the throughput lost to capping.
 - **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
   summary file so the README charts are reproducible without rerunning the benchmark.

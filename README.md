@@ -2,7 +2,7 @@
 
 Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours.
 
-> **Status: Phase 1 (data pipeline) in review.** No simulation exists yet and there are no results.
+> **Status: Phase 2 (GPU profiler) in progress.** No simulation exists yet and there are no results.
 > Every number that later appears in this README is written by a script, never by hand
 > (see [Results](#results)).
 
@@ -31,7 +31,8 @@ compares it against four other policies on the same traces: run at full power im
 ## What is real and what is simulated
 
 - **Public data:** request traces (BurstGPT, Azure LLM Inference Trace 2023), weather
-  (Open-Meteo), electricity tariffs (OpenEI), grid carbon (EIA-930). See
+  (Open-Meteo), electricity tariffs (OpenEI and published utility tariffs), grid carbon
+  (EIA-930), water prices and water stress (WRI Aqueduct). See
   [data/README.md](data/README.md).
 - **GPU profiles:** to be measured with vLLM on a rented A100 80GB (Phase 2). Until then the
   engine uses a **placeholder** profile, and every chart and table that depends on it says so.
@@ -85,8 +86,8 @@ ui/             React + TypeScript app
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Setup: packaging, CI, Makefile, skeleton | Done |
-| 1 | Data pipeline: download, clean, validate, DuckDB | In review |
-| 2 | GPU profiler for vLLM power-cap x batch-size sweeps | Planned |
+| 1 | Data pipeline: download, clean, validate, DuckDB | Done |
+| 2 | GPU profiler for vLLM power-cap x batch-size sweeps | In progress |
 | 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Planned |
 | 4 | Benchmark grid, figures, generated RESULTS.md | Planned |
 | 5 | Forecasting and rolling re-planning | Planned |
