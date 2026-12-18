@@ -1,0 +1,60 @@
+# Simulation, workload, server and planner parameters (engine/; decisions D41-D49).
+# Each value gives its source or is marked ASSUMPTION.
+
+[cluster]
+n_gpus = 64          # brief: default cluster of 64 GPUs, one Qwen3-8B instance per GPU (D14)
+step_minutes = 5     # brief: discrete time steps of 5 minutes
+
+[workload]
+trace = "burstgpt"
+# Share of the week's tokens (prompt + output) labelled as deferrable batch work. Brief: 30% / 55%.
+batch_share = 0.30
+batch_shares = [0.30, 0.55]
+# Batch labels (D12 as revised by D42, synthetic): API requests first, taking each 5-minute step's
+# API traffic above a common threshold (bursts first, random order within a step).
+labelling = "burst_aware"   # or "random" (the original D12 rule, kept for comparison)
+# Load level (D43): scale the trace so the analysis week's busiest 5-minute step of interactive
+# demand, at full power, uses this share of the latency headroom. The resulting average
+# utilisation is reported as an output. ASSUMPTION: levels chosen in review (60/80/100%).
+load_basis = "peak"         # or "average": the brief's average-utilisation targets
+peak_load = 0.80
+peak_loads = [0.60, 0.80, 1.00]
+# Used only with load_basis = "average" (the brief's original definition).
+target_utilisations = [0.45, 0.65, 0.75]
+deadline_hours = 24         # brief: batch deadline, default 24 h
+seed = 20240715
+
+[latency]
+# MLPerf Inference v5.1, Llama 3.1 8B, Server scenario: "llama3_1-8b.Server.ttft_latency = 2000"
+# and "tpot_latency = 100" (ms), at the 99th percentile
+# (https://raw.githubusercontent.com/mlcommons/inference/v5.1/loadgen/mlperf.conf).
+# The GPU profile's TTFT/TPOT are medians (p50), so this check is looser than MLPerf's p99.
+ttft_target_s = 2.0
+tpot_target_s = 0.100
+# Brief: keep latency headroom, maximum interactive utilisation ~85%.
+max_interactive_utilisation = 0.85
+
+[server]
+# Host (non-GPU) power per GPU: CPUs, memory, NICs, fans. Patel et al., "Characterizing Power
+# Management Opportunities for LLMs in the Cloud", ASPLOS 2024, Sec. 4.3: "GPU power constitutes
+# on average 60% of server-level power consumption" (DGX A100 production cluster). At a 400 W
+# GPU that is 400 x 0.4 / 0.6 = 267 W of host power per GPU (derived; the paper's ratio is from
+# normalised production data).
+host_busy_w_per_gpu = 267
+# ASSUMPTION: host power does not depend on GPU load (no published idle figure for DGX/HGX A100
+# was found). This is conservative: no policy saves host energy by leaving GPUs idle.
+host_idle_w_per_gpu = 267
+
+[gpu]
+profile_id = ""             # "" = the default profile (placeholder_p0.4 until measured, D41)
+model = "Qwen/Qwen3-8B"
+
+[planner]
+solver = "HIGHS"
+# ASSUMPTION: penalties in USD per GPU-second of work at the highest cap. Energy costs are about
+# 1e-4 USD per GPU-second, so every penalty dominates them, in the order
+# headroom > late > delay. Delay applies only to "run immediately" policies and is small
+# enough that 24 h of delay (0.024) costs less than being late (0.1).
+headroom_penalty_usd_per_gpu_s = 1.0
+late_penalty_usd_per_gpu_s = 0.1
+delay_penalty_usd_per_gpu_s_per_h = 0.001
