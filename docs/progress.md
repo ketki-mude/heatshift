@@ -167,3 +167,13 @@ README block, both generated.
 - Results generator: the overloaded runs are described in plain words (sites, load, flexible
   share and why) instead of by their run label, and a carbon range whose bounds give the same
   change shows one number.
+
+## Story-first dashboard (2026-12-18)
+
+- The dashboard is redesigned as one page for a general reader, after the owner's mock-up (D65):
+  headline results, one day hour by hour with a play button, the three cities, planning
+  together, try it yourself, and every earlier chart folded under "For experts".
+- Claims on the page are worded from the served results (`ui/src/lib/story.ts`), with neutral
+  fallbacks; tests cover each rule. Only simulated combinations can be picked.
+- Checked in light and dark mode and at phone width (390 px); screenshots regenerated with
+  `make screenshots`.

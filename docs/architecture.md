@@ -165,18 +165,40 @@ OpenAPI documentation is served at `/api/docs`.
 
 ## Dashboard (`ui/`)
 
-The dashboard shows every result next to the labels it carries. Choose a site and a carbon price; each price is a separate simulated week, so nothing on screen is interpolated.
+The dashboard is one page that tells the results as a story, for readers who are not experts,
+with every detailed chart still one click away. From the top:
 
-![HeatShift dashboard: Phoenix at a carbon price of $0, with the labels, the summary tiles, every policy against the baseline and the carbon-price what-if](images/dashboard-overview.png)
+1. **Headline results** for the chosen site: electricity, cooling water (with litres), cost and
+   slow chat replies against a normal data center, with the labels the results carry.
+2. **Watch one day:** the hottest day of the simulated week by default (any day can be picked),
+   outside temperature above and server power below, an hour slider with a play button, and the
+   hottest and coolest hour explained in words.
+3. **Cities:** the same week at each site, how it was cooled, and what HeatShift changed there.
+4. **Planned together:** each approach's electricity change, and planning separately against
+   planning together, with late jobs and slow replies.
+5. **Try it yourself:** how much work can wait and a carbon price. Only combinations that were
+   simulated can be picked; each is its own simulated week.
+6. **For experts:** every chart and table of the detailed dashboard (every policy, carbon price,
+   the week hour by hour, the placeholder GPU curves, forecasts, sensitivity runs, sources),
+   folded away; each loads its data when opened.
 
-![HeatShift dashboard in dark mode: The Dalles at a carbon price of $100, with the week hour by hour](images/dashboard-week-dark.png)
+![HeatShift dashboard: Phoenix, with the four headline results, the labels they carry and one day hour by hour](images/dashboard-overview.png)
+
+![HeatShift dashboard in dark mode: The Dalles, the whole page with the expert sections folded](images/dashboard-dark.png)
+
+Every number comes from the API. Sentences that make a claim are chosen from the data in
+`src/lib/story.ts` (tested in `story.test.ts`): the headline, the day's heading and "planning
+both together saves the most" are used only when the served results support them, with neutral
+wording otherwise; an hour is described as running or holding work that can wait only when the
+GPU counts make it clear (a power cap alone also lengthens GPU time). The labels (simulated,
+provisional, synthetic batch labels) and the footer line come from the API's labels.
 
 React + TypeScript (Vite), Tailwind CSS with shadcn/ui-style components on Radix, Recharts and
-TanStack Query (D60). `src/lib/api.ts` types the API; `src/lib/queries.ts` holds one query hook
-per endpoint (results never go stale while the page is open); `src/components/` holds one
-component per panel. The site and carbon price are global filters kept in the URL. Colours are
-fixed per policy in `src/index.css` (light and dark steps of the same validated palette as the
-figures).
+TanStack Query (D60). `src/lib/api.ts` types the API; `src/lib/queries.ts` holds the query hooks
+(results never go stale while the page is open); `src/components/story/` holds the page's
+sections and `src/components/` the expert charts. The site, carbon price and flexible share are
+kept in the URL. Colours are fixed per policy and per site in `src/index.css` (light and dark
+steps of the same validated palette as the figures).
 
 ## Tests and CI
 

@@ -4,7 +4,7 @@ Heat-aware AI inference: lower GPU power when cooling is expensive, and run flex
 
 > **Status:** everything is built and tested. All results are **simulated**. Results that involve GPU power limits are **provisional** until the GPU profiler runs on a real NVIDIA A100, the one open item. Every result in this README is written by a script, not typed by hand.
 
-![HeatShift dashboard: one site with the result labels, summary tiles, every approach against the baseline and the carbon-price what-if](docs/images/dashboard-overview.png)
+![HeatShift dashboard: Phoenix, with the four headline results, the labels they carry and one day hour by hour](docs/images/dashboard-overview.png)
 
 ## In 30 seconds
 
