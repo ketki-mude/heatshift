@@ -23,6 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # LightGBM needs the GNU OpenMP runtime; install it rather than rely on the runner image.
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgomp1
+
       - uses: astral-sh/setup-uv@v10
         with:
           python-version: ${{ matrix.python-version }}
