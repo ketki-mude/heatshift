@@ -512,7 +512,16 @@ def main(argv: list[str] | None = None) -> int:
         print(" ".join(serve_command(settings)))
         return 0
 
-    backend = gpu.NvmlBackend(settings.gpu_index)
+    try:
+        backend = gpu.NvmlBackend(settings.gpu_index)
+    except Exception as exc:  # no driver, no GPU, or nvidia-ml-py missing
+        log.error(
+            "cannot open NVIDIA GPU %d (%r). The profiler runs only on a machine with an NVIDIA "
+            "GPU and driver; see docs/profiling.md.",
+            settings.gpu_index,
+            exc,
+        )
+        return 2
     try:
         limiter = gpu.NvidiaSmiLimiter(
             backend, settings.gpu_index, sudo=False if args.no_sudo else None

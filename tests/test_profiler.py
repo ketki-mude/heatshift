@@ -500,6 +500,15 @@ def test_serve_command_pins_image_revision_and_model_flags(tmp_path):
     assert int(cmd[cmd.index("--max-num-seqs") + 1]) >= max(cfg["sweep"]["batch_sizes"])
 
 
+def test_main_without_a_gpu_exits_with_a_message(monkeypatch, caplog):
+    def no_gpu(index):
+        raise RuntimeError("NVML Shared Library Not Found")
+
+    monkeypatch.setattr(gpu, "NvmlBackend", no_gpu)
+    assert run_profile.main(["--model", MODEL, "--check-only"]) == 2
+    assert "runs only on a machine with an NVIDIA GPU" in caplog.text
+
+
 def test_cli_requires_model_except_for_restore():
     with pytest.raises(SystemExit):
         run_profile.parse_args([])
