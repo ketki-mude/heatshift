@@ -4,12 +4,16 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// In development the dashboard calls the API through this proxy (same origin, no CORS).
-// In production VITE_API_URL points at the deployed API, or is empty when the API serves the
-// built dashboard itself (`make demo`).
+// Data: by default the dashboard reads the static export in public/data (no backend, D66).
+// VITE_API_URL switches it to a live API: a URL, or "/" for the API on the same origin, which
+// `make dev` reaches through the proxy below and `make demo` serves itself.
 const apiTarget = process.env.HEATSHIFT_API_URL ?? "http://127.0.0.1:8000";
 
+// Where the site is served from: "/" locally, "/heatshift/" on GitHub Pages (project site).
+const base = process.env.HEATSHIFT_BASE_PATH ?? "/";
+
 export default defineConfig({
+  base,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

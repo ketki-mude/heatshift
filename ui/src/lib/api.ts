@@ -1,4 +1,7 @@
-// Typed client for the HeatShift API (src/heatshift/api/app.py). Read-only.
+// Typed, read-only client for HeatShift's results. By default it reads the static export in
+// public/data (src/heatshift/api/export.py), so the dashboard needs no backend (D66). With
+// VITE_API_URL set at build time it calls the API (src/heatshift/api/app.py) instead; the
+// responses are the same, byte for byte.
 
 export type PolicyId = "baseline" | "cap_only" | "shift_only" | "stacked" | "joint";
 export type ModeId = "perfect" | "rolling_perfect" | "rolling_lightgbm" | "rolling_seasonal_naive";
@@ -164,24 +167,70 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
-
 type Params = Record<string, string | number | string[] | undefined>;
 
-export function apiUrl(path: string, params: Params = {}): string {
+/** The API's base URL, or null to read the static export. "/" means the API on this origin. */
+export function apiBase(): string | null {
+  const url: unknown = import.meta.env.VITE_API_URL;
+  return typeof url === "string" && url.trim() ? url.trim().replace(/\/+$/, "") : null;
+}
+
+function query(params: Params): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined) continue;
     for (const item of Array.isArray(v) ? v : [v]) q.append(k, String(item));
   }
   const qs = q.toString();
-  return `${API_BASE}/api${path}${qs ? `?${qs}` : ""}`;
+  return qs ? `?${qs}` : "";
+}
+
+export const apiUrl = (path: string, params: Params = {}): string =>
+  `${apiBase() ?? ""}/api${path}${query(params)}`;
+
+/** A run id as a file name, as export.py's safe() writes it. */
+export const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, "_");
+
+/** The policies in each static hourly file (export.py HOURLY_POLICIES). */
+export const HOURLY_POLICIES = ["baseline", "joint"] as const;
+
+/**
+ * The file in public/data that holds the API's response to this request (export.py's
+ * requests(); keep the two in step). Only the requests the dashboard makes were exported.
+ */
+export function staticPath(path: string, params: Params = {}): string {
+  const given = Object.keys(params)
+    .filter((k) => params[k] !== undefined)
+    .sort()
+    .join(",");
+  if (["/meta", "/carbon-sweep", "/sensitivity", "/forecast"].includes(path) && given === "")
+    return `${path.slice(1)}.json`;
+  if (path === "/summary" && given === "batch_share,load,run_group,site_id") {
+    const { run_group, site_id, load, batch_share } = params;
+    if (run_group === "grid")
+      return `grid/${String(site_id)}_${String(load)}_${String(batch_share)}.json`;
+  }
+  if (path === "/hourly" && given === "policy,run_id") {
+    const policy = params.policy;
+    const policies = Array.isArray(policy) ? policy : [String(policy)];
+    if (policies.join() === HOURLY_POLICIES.join())
+      return `hourly/${safeName(String(params.run_id))}.json`;
+  }
+  throw new ApiError(404, `Not in the static export: ${path}${query(params)}`);
+}
+
+/** Where a request goes: the API when VITE_API_URL is set, else the static file. */
+export function dataUrl(path: string, params: Params = {}): string {
+  return apiBase() === null
+    ? `${import.meta.env.BASE_URL}data/${staticPath(path, params)}`
+    : apiUrl(path, params);
 }
 
 export async function getJson<T>(path: string, params?: Params): Promise<T> {
-  const res = await fetch(apiUrl(path, params), { headers: { Accept: "application/json" } });
+  const url = dataUrl(path, params);
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail = `${res.statusText || `HTTP ${res.status}`} (${url})`;
     try {
       const body = (await res.json()) as { detail?: string };
       if (body.detail) detail = body.detail;

@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 # HeatShift dashboard as static files behind nginx.
 # Build from the repository root:
-#   docker build -f docker/ui.Dockerfile --build-arg VITE_API_URL=https://<api-host> -t heatshift-ui .
-# Leave VITE_API_URL empty only if a proxy serves the API under /api on the same origin.
+#   docker build -f docker/ui.Dockerfile -t heatshift-ui .
+# By default the image serves the committed static data (ui/public/data, D66): no API needed.
+# To call a live API instead, add --build-arg VITE_API_URL=https://<api-host>.
 # Base images are pinned by digest; update the tag and digest together.
 
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build

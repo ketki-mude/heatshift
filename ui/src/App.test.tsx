@@ -27,6 +27,27 @@ function mockApi(handler: Handler) {
 
 const empty = { rows: [], labels: [], count: 0 };
 
+const sensitivity = { ...empty, default: [], runs: {} };
+const grid = (site: string, share: number) => {
+  const rows = summaryRows(site, 0, share, "grid");
+  return { rows, labels: [], count: rows.length };
+};
+
+/** The static export (public/data), which the dashboard reads by default (D66). */
+function files(url: URL): unknown {
+  const path = url.pathname;
+  const gridFile = /^\/data\/grid\/(\w+)_([\d.]+)_([\d.]+)\.json$/.exec(path);
+  if (gridFile) return grid(gridFile[1] ?? "", Number(gridFile[3]));
+  if (path.startsWith("/data/hourly/")) return hourly();
+  const body = {
+    "/data/meta.json": META,
+    "/data/carbon-sweep.json": carbonSweep(),
+    "/data/sensitivity.json": sensitivity,
+  }[path];
+  return body ?? new Response("<!doctype html>", { status: 404, statusText: "Not Found" });
+}
+
+/** The live API, used when VITE_API_URL is set at build time. */
 function api(url: URL): unknown {
   const p = url.searchParams;
   switch (url.pathname) {
@@ -36,12 +57,10 @@ function api(url: URL): unknown {
       return carbonSweep();
     case "/api/hourly":
       return hourly();
-    case "/api/summary": {
-      const rows = summaryRows(p.get("site_id") ?? "", 0, Number(p.get("batch_share")), "grid");
-      return { rows, labels: [], count: rows.length };
-    }
+    case "/api/summary":
+      return grid(p.get("site_id") ?? "", Number(p.get("batch_share")));
     case "/api/sensitivity":
-      return { ...empty, default: [], runs: {} };
+      return sensitivity;
     default:
       return empty;
   }
@@ -60,11 +79,14 @@ const hero = () => screen.getByRole("region", { name: HEADLINE });
 const tryIt = () => screen.getByRole("region", { name: "Try it yourself" });
 
 beforeEach(() => window.history.replaceState(null, "", "/"));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("story page", () => {
   it("shows the served results and the labels they carry", async () => {
-    mockApi(api);
+    mockApi(files);
     renderApp();
     await screen.findByRole("heading", { level: 1, name: HEADLINE });
     expect(within(hero()).getByText("−10.0%")).toBeInTheDocument(); // alpha, default run
@@ -77,7 +99,7 @@ describe("story page", () => {
   });
 
   it("switches site from the top of the page and from the city cards", async () => {
-    mockApi(api);
+    mockApi(files);
     renderApp();
     await screen.findByRole("heading", { level: 1, name: HEADLINE });
     await userEvent.click(within(hero()).getByRole("radio", { name: "Beta City" }));
@@ -88,7 +110,7 @@ describe("story page", () => {
   });
 
   it("tells the day hour by hour from the served hours", async () => {
-    mockApi(api);
+    mockApi(files);
     renderApp();
     // The hotter day opens at its hottest hour, when HeatShift holds the waiting work.
     expect(
@@ -104,8 +126,8 @@ describe("story page", () => {
     expect(slider).toHaveAttribute("aria-valuetext", "3 AM");
   });
 
-  it("asks the API only for simulated combinations in Try it yourself", async () => {
-    const calls = mockApi(api);
+  it("loads only simulated combinations in Try it yourself", async () => {
+    const calls = mockApi(files);
     renderApp();
     await screen.findByRole("heading", { level: 1, name: HEADLINE });
     await userEvent.click(within(tryIt()).getByRole("radio", { name: "$50 per tonne" }));
@@ -118,16 +140,12 @@ describe("story page", () => {
     await userEvent.click(within(tryIt()).getByRole("radio", { name: "55% of the work" }));
     expect(await within(tryIt()).findByText("−30.0%")).toBeInTheDocument(); // alpha, 55%
     expect(within(tryIt()).getByRole("radio", { name: "$50 per tonne" })).toBeDisabled();
-    expect(
-      calls.some(
-        (u) => u.pathname === "/api/summary" && u.searchParams.get("batch_share") === "0.55",
-      ),
-    ).toBe(true);
+    expect(calls.some((u) => u.pathname === "/data/grid/alpha_0.8_0.55.json")).toBe(true);
   });
 
   it("opens on the view in the URL, ignoring combinations that were not simulated", async () => {
     window.history.replaceState(null, "", "/?site=beta&carbon=50&share=0.55");
-    mockApi(api);
+    mockApi(files);
     renderApp();
     await screen.findByRole("heading", { level: 1, name: HEADLINE });
     expect(within(hero()).getByText("−20.0%")).toBeInTheDocument();
@@ -136,7 +154,7 @@ describe("story page", () => {
   });
 
   it("loads an expert chart only when its section is opened", async () => {
-    mockApi(api);
+    mockApi(files);
     renderApp();
     await screen.findByRole("heading", { level: 1, name: HEADLINE });
     expect(screen.queryByText("Every policy against the baseline")).not.toBeInTheDocument();
@@ -144,7 +162,26 @@ describe("story page", () => {
     expect(await screen.findByText("Every policy against the baseline")).toBeInTheDocument();
   });
 
+  it("calls the API instead of the static files when VITE_API_URL is set", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.example.org");
+    const calls = mockApi(api);
+    renderApp();
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    expect(within(hero()).getByText("−10.0%")).toBeInTheDocument();
+    expect(calls.map((u) => u.origin)).not.toContain("http://test");
+    expect(calls.map((u) => u.pathname)).toContain("/api/meta");
+  });
+
+  it("names the missing file when the static data is not there", async () => {
+    mockApi(() => new Response("<!doctype html>", { status: 404, statusText: "Not Found" }));
+    renderApp();
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Not Found (/data/meta.json)"),
+    );
+  });
+
   it("says so when the API cannot be reached", async () => {
+    vi.stubEnv("VITE_API_URL", "/");
     mockApi(() => new Response(JSON.stringify({ detail: "down" }), { status: 503 }));
     renderApp();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("down"));

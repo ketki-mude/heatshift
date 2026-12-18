@@ -1,5 +1,6 @@
-# Netlify build for the HeatShift dashboard (docs/deploy.md). Not deployed by this repository.
-# Set VITE_API_URL in the site's environment variables to the API's URL.
+# Netlify build for the HeatShift dashboard (docs/deploy.md). Optional: the live demo is on
+# GitHub Pages. The build reads the committed static data (ui/public/data); set VITE_API_URL in
+# the site's environment variables only to call a deployed API instead.
 [build]
   base = "ui"
   command = "npm ci && npm run build"

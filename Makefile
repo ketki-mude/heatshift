@@ -54,21 +54,21 @@ ui-check:  ## Lint, format check, typecheck and test the dashboard (what CI runs
 	npm --prefix ui run typecheck
 	npm --prefix ui test
 
-ui-build:  ## Build the dashboard -> ui/dist (the API serves it at / when present)
+ui-build:  ## Build the static dashboard -> ui/dist (reads ui/public/data, no backend needed)
 	npm --prefix ui run build
 
 check: lint test ui-check  ## Everything CI checks: Python lint + tests, dashboard lint + tests
 
-dev:  ## API (:8000, reload) and dashboard (:5173, hot reload) together; Ctrl-C stops both
+dev:  ## API (:8000, reload) and dashboard (:5173, hot reload, calls the API) together; Ctrl-C stops both
 	@test -d ui/node_modules || npm --prefix ui ci --no-audit --no-fund
 	@$(UV) run python -m heatshift.api --reload & api=$$!; \
 	trap 'kill $$api 2>/dev/null' EXIT INT TERM; \
-	npm --prefix ui run dev
+	VITE_API_URL=/ npm --prefix ui run dev
 
-demo:  ## One command: install, build the dashboard, serve both at http://127.0.0.1:8000
+demo:  ## One command: install, build the dashboard (API mode), serve both at http://127.0.0.1:8000
 	$(UV) sync --locked
 	npm --prefix ui ci --no-audit --no-fund
-	npm --prefix ui run build
+	VITE_API_URL=/ npm --prefix ui run build
 	$(UV) run python -m heatshift.api
 
 screenshots:  ## Dashboard screenshots -> docs/images/ (needs Chrome; run `make ui-build` first)

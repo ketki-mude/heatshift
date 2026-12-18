@@ -1,6 +1,7 @@
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import {
   getJson,
+  HOURLY_POLICIES,
   type Forecast,
   type HourlyRow,
   type Meta,
@@ -27,7 +28,7 @@ const hourlyQuery = (runId: string | null | undefined) => ({
   queryFn: () =>
     getJson<Rows<HourlyRow>>("/hourly", {
       run_id: runId ?? undefined,
-      policy: ["baseline", "joint"],
+      policy: [...HOURLY_POLICIES],
     }),
   enabled: !!runId,
   ...STATIC,
