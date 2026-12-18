@@ -81,3 +81,37 @@ README block, both generated.
 - The planner keeps no headroom for forecast error, so real forecasts cause some latency misses
   and let some policies save more energy than with a perfect forecast. A safety margin is an open
   question in decisions.md, left for review because it trades energy against misses.
+
+## Phase 6: API and dashboard (2026-12-18)
+
+**Built**
+
+- `heatshift.api` (`make api`): read-only FastAPI over `results/` with `/api/meta`, `summary`,
+  `default`, `carbon-sweep`, `whatif`, `hourly`, `sensitivity`, `forecast`; OpenAPI docs at
+  `/api/docs`. Every response carries its rows' labels (D58).
+- `ui/`: the dashboard (React, TypeScript, Vite, Tailwind, shadcn/ui-style Radix components,
+  Recharts, TanStack Query): label banner, site filter and the carbon-price what-if control in one
+  row, summary tiles, every policy against the baseline, carbon price sweep, the week hour by
+  hour, the placeholder-exponent sweep, forecasts, sensitivity runs and sources. Light and dark
+  palettes, a table view for every chart, tooltips, the view kept in the URL.
+- `make dev` (API + hot-reload dashboard), `make demo` (one command: install, build, serve at
+  http://127.0.0.1:8000), `make check` (everything CI runs), `make screenshots`.
+- Docker images for the API and the dashboard; CI jobs for the dashboard (lint, format,
+  typecheck, tests, build) and for both images (build + smoke test). Deploy configs and
+  [deploy.md](deploy.md); nothing deployed.
+- Tests: API serves rows unchanged, hourly sums equal the summaries, labels follow the flags
+  (a measured profile drops PROVISIONAL), unsimulated prices and unknown sites are refused, CORS
+  only for configured origins, no secrets in responses; dashboard formatting, axis, URL state,
+  labels from the API, the what-if control and the page against a mocked API.
+
+**Assumptions**
+
+- The dashboard shows the default point of the benchmark; the full grid is in RESULTS.md and
+  `/api/summary`.
+- Hosting: API on Render or Cloud Run, dashboard on Vercel or Netlify (configs only).
+
+**Provisional**
+
+- Everything Phases 4 and 5 list; the dashboard labels it from the result flags.
+- Not deployed; the Docker images are built only in CI (Docker does not run on the development
+  machine).

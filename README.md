@@ -364,9 +364,10 @@ All results, sensitivity runs and charts: [RESULTS.md](RESULTS.md).
 | vLLM | Serving the AI model during GPU profiling |
 | NVIDIA A100 | GPU performance testing (pending) |
 | LightGBM | Traffic forecasting |
-| FastAPI | Backend API (planned) |
-| React | User interface (planned) |
-| TypeScript | Frontend development (planned) |
+| FastAPI | Read-only API that serves the results |
+| React, TypeScript | Interactive dashboard |
+| Recharts, Tailwind CSS | Dashboard charts and styling |
+| Docker | Container images for the API and the dashboard |
 
 ---
 
@@ -386,12 +387,13 @@ flowchart TB
         gpu["GPU and<br/>server model"]
         cooling["Cooling model<br/>cooling energy and<br/>water per kWh"]
         cost["Hourly cost<br/>of 1 kWh<br/>of computing"]
+        forecast["Forecasts<br/>day-ahead weather,<br/>traffic, carbon"]
     end
 
     planner["Planner<br/>linear program:<br/>power caps and timing"]
     sim["Simulator<br/>5-minute steps"]
     metrics["Metrics<br/>energy, water,<br/>cost, carbon,<br/>service quality"]
-    report["Report and<br/>dashboard"]
+    report["Report, API<br/>and dashboard"]
 
     trace --> workload
     profile --> gpu
@@ -401,6 +403,7 @@ flowchart TB
     workload --> planner
     gpu --> planner
     cost --> planner
+    forecast -.->|"re-plan<br/>every hour"| planner
     planner -->|"5 policies,<br/>same inputs"| sim
     sim --> metrics
     cooling -->|"hourly<br/>PUE, WUE"| metrics
@@ -411,7 +414,7 @@ flowchart TB
     classDef core fill:#fdebcf,stroke:#c98a2b,color:#1b1b1b
     classDef out fill:#efe6f6,stroke:#8f6fab,color:#1b1b1b
     class trace,profile,weather,prices data
-    class workload,gpu,cooling,cost model
+    class workload,gpu,cooling,cost,forecast model
     class planner,sim core
     class metrics,report out
     style inputs fill:#f7f8fa,stroke:#c3ccd6,color:#1b1b1b
@@ -426,8 +429,16 @@ flowchart TB
 | Planner | Chooses power caps and timing per hour at the lowest cost, within deadlines and response-time limits | [planner.py](src/heatshift/engine/planner.py) |
 | Simulator | Runs the plan in 5-minute steps: serves the traffic, adds up energy, records missed response times and late work | [simulator.py](src/heatshift/engine/simulator.py) |
 | Metrics | Energy, water, cost and carbon per token; peak power; service quality | [metrics.py](src/heatshift/engine/metrics.py) |
+| Forecasts | Archived day-ahead weather forecasts, a traffic forecast and yesterday's grid carbon; the planner re-plans every hour with them | [forecasting/](src/heatshift/forecasting/), [rolling.py](src/heatshift/engine/rolling.py) |
+| API and dashboard | Serve the generated results, with their labels, to an interactive dashboard | [api/](src/heatshift/api/), [ui/](ui/) |
 
-<!-- Dashboard screenshots go here once the UI exists. -->
+### Dashboard
+
+The dashboard shows every result next to the labels it carries. Choose a site and a carbon price; each price is a separate simulated week, so nothing on screen is interpolated.
+
+![HeatShift dashboard: Phoenix at a carbon price of $0, with the labels, the summary tiles, every policy against the baseline and the carbon-price what-if](docs/images/dashboard-overview.png)
+
+![HeatShift dashboard in dark mode: The Dalles at a carbon price of $100, with the week hour by hour](docs/images/dashboard-week-dark.png)
 
 ---
 
@@ -441,7 +452,7 @@ flowchart TB
 | Phase 3 | Simulation engine and planner | ✅ Completed |
 | Phase 4 | Benchmarking and result visualization | ✅ Completed |
 | Phase 5 | Forecasting and dynamic scheduling | ✅ Completed |
-| Phase 6 | Backend API and interactive dashboard | ⏳ Planned |
+| Phase 6 | Backend API and interactive dashboard | ✅ Completed |
 | Phase 7 | Final documentation and packaging | ⏳ Planned |
 
 ---
