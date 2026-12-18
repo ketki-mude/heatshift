@@ -1,0 +1,79 @@
+# Data pipeline configuration (read by `make data` / python -m heatshift.ingestion).
+# Every external value carries its source. Decisions are logged in docs/decisions.md.
+
+[window]
+# Site-local calendar dates (inclusive) covered by weather, prices and carbon.
+# Must contain the aligned BurstGPT trace (29 May - 28 July 2024 with the rule below) so earlier
+# weeks can serve as forecasting history in Phase 5, plus the analysis week and its lookahead.
+start = 2024-05-27
+end = 2024-07-31
+
+[analysis_week]
+start = 2024-07-15     # Monday; same week for all three sites (decision D8)
+days = 7
+lookahead_hours = 24   # planner looks past the end of the week so deadlines can be met (D15)
+
+# --------------------------------------------------------------------------- traces
+[burstgpt]
+source = "burstgpt_v2.0"
+title = "BurstGPT: real-world LLM serving trace (Azure OpenAI GPT-3.5 / GPT-4), first 2 months"
+file = "BurstGPT_1.csv"
+url = "https://github.com/HPMLL/BurstGPT/releases/download/v2.0/BurstGPT_1.csv"
+# Matches the digest GitHub publishes for this release asset.
+sha256 = "4bb3783693d0a435686fbfc885615d2349bd067239079fa4b749f2e679e12122"
+licence = "CC-BY-4.0"
+citation = "Wang, Y. et al. BurstGPT: A Real-World Workload Dataset to Optimize LLM Serving Systems. KDD '25. https://doi.org/10.1145/3711896.3737413"
+
+[azure_llm_2023]
+source = "azure_llm_inference_2023"
+title = "Azure LLM Inference Trace 2023 (sample collected 11 Nov 2023)"
+raw_base = "https://raw.githubusercontent.com/Azure/AzurePublicDataset"
+commit = "790921015d50dd6aae7f7e47f39ba0e235ad6b08"  # last commit touching both files
+licence = "CC-BY-4.0"
+citation = "Patel, P. et al. Splitwise: Efficient generative LLM inference using phase splitting. ISCA 2024."
+[azure_llm_2023.files]
+azure_code = "AzureLLMInferenceTrace_code.csv"
+azure_conv = "AzureLLMInferenceTrace_conv.csv"
+
+# -------------------------------------------------------------------------- weather
+[open_meteo]
+source = "open_meteo_era5"
+title = "Open-Meteo Historical Weather API (ERA5 reanalysis)"
+url = "https://archive-api.open-meteo.com/v1/archive"
+# Fixed model so the same request returns the same data; "best_match" may change over time.
+model = "era5"   # 0.25 deg (~25 km), hourly
+variables = ["temperature_2m", "relative_humidity_2m"]
+licence = "CC-BY-4.0 (Open-Meteo); contains modified Copernicus Climate Change Service information"
+citation = "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. ECMWF. https://doi.org/10.24381/cds.adbb2d47"
+
+# -------------------------------------------------------------------------- tariffs
+[urdb]
+url = "https://api.openei.org/utility_rates"
+version = "latest"
+rate_page = "https://apps.openei.org/USURDB/rate/view"
+licence = "CC0 (OpenEI content is available under Creative Commons Zero unless otherwise noted)"
+citation = "OpenEI U.S. Utility Rate Database, https://openei.org/wiki/Utility_Rate_Database"
+
+# --------------------------------------------------------------------------- carbon
+[eia930]
+title = "EIA-930 Hourly Electric Grid Monitor: net generation by fuel type"
+url = "https://api.eia.gov/v2"
+route = "electricity/rto/fuel-type-data"
+browser_url = "https://www.eia.gov/opendata/browser/electricity/rto/fuel-type-data"
+page_size = 5000
+max_gap_hours = 3   # interior gaps up to this length are linearly interpolated and flagged
+licence = "Public domain (U.S. government work; https://www.eia.gov/about/copyrights_reuse.php)"
+citation = "U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), via EIA API v2"
+note = "Production-based: imports from other balancing authorities are not counted. 'OTH' (other) is treated as zero-carbon (EIA treats biomass as carbon neutral), which may understate intensity; its share is kept in carbon.share_other."
+emission_factors_citation = "EIA FAQ 'How much carbon dioxide is produced per kilowatthour of U.S. electricity generation?' (2023 data, last updated 11 Dec 2024), https://www.eia.gov/tools/faqs/faq.php?id=74&t=11"
+# Fuel-type codes as returned by the API's fueltype facet. A code in no list stops the run.
+# SNB / WNB: solar / wind with integrated battery storage (generation).
+zero_carbon = ["NUC", "WAT", "SUN", "WND", "GEO", "SNB", "WNB", "OTH"]
+# Storage and unknown: not counted in either sum.
+excluded = ["BAT", "PS", "OES", "UES", "UNK"]
+
+# pounds CO2 per kWh generated, utility-scale plants incl. CHP, 2023 (EIA FAQ above)
+[eia930.emission_factors_lb_per_kwh]
+COL = 2.31
+NG = 0.96
+OIL = 2.46
