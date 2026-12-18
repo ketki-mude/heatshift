@@ -17,9 +17,9 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D9 | GPU | Profile on an A100 80GB SXM on a full VM with root (e.g. Lambda); L40S as fallback. The placeholder profile uses the A100 80GB power-cap range and idle watts, and both are configurable. |
 | D10 | Grid carbon | EIA-930 through the EIA API (`EIA_API_KEY`). Singapore: a documented annual average. |
 | D11 | Prices | Default carbon price is $0, so "cost" matches a real electricity + water bill. A separate scenario and What-if control use the US EPA social cost of carbon (about $190 per tonne CO2; citation added with the config). Water price = local commercial water rate x WRI Aqueduct stress weight. |
-| D12 | Batch labels | First inspect BurstGPT's columns. If it separates API requests from conversation requests, draw the batch share from API requests first and document this; otherwise label randomly with a fixed seed. Either way the labels are marked synthetic. |
+| D12 | Batch labels | *Revised by D42.* First inspect BurstGPT's columns. If it separates API requests from conversation requests, draw the batch share from API requests first and document this; otherwise label randomly with a fixed seed. Either way the labels are marked synthetic. |
 | D13 | Demand charges | Left out of the planner objective for now; peak facility kW is still reported. Recorded as a future scenario. |
-| D14 | Trace scaling | The request rate is scaled so average utilisation at full power hits the target (45%, 65%, 75%) on a 64-GPU cluster, one Qwen3-8B instance per GPU. |
+| D14 | Trace scaling | *Revised by D43.* The request rate is scaled so average utilisation at full power hits the target (45%, 65%, 75%) on a 64-GPU cluster, one Qwen3-8B instance per GPU. |
 | D15 | Horizon | The planner looks 24 hours past the end of the week so deadlines can be met; metrics count only work that arrives during the week. |
 
 ## 2026-12-17: Phase 0 review
@@ -67,12 +67,36 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D39 | Server pin | `vllm/vllm-openai:v0.35.0`, pinned by digest (`sha256:626d4b15…`, in `config/profile.toml`). Models pinned by Hugging Face commit (Qwen3-8B `b968826d`, Nemotron Nano 9B v2 `6533e8de`; both ungated). The image needs NVIDIA driver ≥ 580 (CUDA 13.2.1), and `--check-only` checks it. Server: BF16, `--max-num-seqs 128`, `--max-model-len 4096`, `--gpu-memory-utilization 0.90`, prefix caching and access logging off. Nemotron adds `--trust-remote-code --mamba-ssm-cache-dtype float32` (brief, model card). vLLM's Nemotron recipe lists H100/H200/B200 as verified, not A100: hence the smoke sweep first. |
 | D40 | Output and safety | Each run writes `profiler_runs/<run_id>/` (git-ignored) after every point: `summary`, `samples`, `requests`, `server_metrics` Parquet files and `metadata.json`, plus `gpu_profile.parquet` for complete runs. Measured rows have `is_synthetic = False`, `profile_id = measured_<run_id>`, `source = heatshift_profiler:<run_id>`. The power limit is restored on normal exit, errors, SIGINT, SIGTERM and SIGHUP; a state file plus `--restore` covers hard kills, and a new sweep will not start while that file exists. |
 
+## 2026-12-17: Phase 3 (engine)
+
+D42 and D43 were chosen by the project owner during Phase 3; the rest are proposed for review.
+The method is written up in [method.md](method.md).
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D41 | No GPU for now | Work continues on a Mac only; no GPU is rented. The placeholder profile (`placeholder_p0.4`) stays the default for the engine and for every result until a measured profile exists. The Phase 2 open questions below are deferred until then. Every result states that it rests on the placeholder (`gpu_profile_is_synthetic`). |
+| D42 | Batch labels | **Revises D12.** "Burst-aware" labels: API requests first; within each 5-minute step, API requests in random order, and those whose running API-token total in their step is above a threshold common to all steps become batch, until the batch share of the week's tokens is reached (never above it). Conversation requests only if API requests cannot reach the share. The week and the lookahead are labelled separately; batch work arriving in the lookahead is dropped (it belongs to the next window). Reason: BurstGPT's API traffic comes in large bursts. Random labels left the bursts as interactive traffic, so even the baseline missed latency targets in the burst steps at every load level. Treating bursts of API calls as scripted bulk jobs is an assumption; the labels stay synthetic. The D12 rule is kept as `labelling = "random"`. |
+| D43 | Load level | **Revises D14.** The trace is scaled so the week's busiest 5-minute step of interactive demand at full power uses 60%, 80% or 100% of the latency headroom (max interactive utilisation x capacity). The average utilisation that results is reported as an output. Reason: scaled to the brief's average utilisation (45/65/75%), the busiest steps need several times the fleet's capacity, so latency results would measure overload rather than policies. Consequence: average utilisation is well below the brief's targets. The brief's definition stays available as `load_basis = "average"`. |
+| D44 | Cooling model | Air-side economiser + direct evaporative + chiller with cooling tower (brief), plus a `dry_cooler` facility type. Stull wet-bulb, Magnus dew point (WMO constants). Supply 25 °C and server temperature rise 11 K (ASSUMPTIONS). Outside air only up to a 17 °C dew point (ASHRAE A1 allowable maximum), and evaporation may not push supply air above it. Evaporative effectiveness 0.85, cycles of concentration 3 (also applied to the evaporative media, as the brief says). Chiller COP = 0.57 x Carnot between 12.8 °C chilled water and condenser water (wet-bulb + 3.9 K, or dry-bulb + 11.1 K), capped at 10; 0.57 reproduces the FEMP minimum chiller efficiency at AHRI rating conditions. Fans from 0.5 W/cfm; tower and dry-cooler auxiliaries from ACEEE 2026; UPS 95%. Outputs are per kWh of IT energy per hour, so the planner stays linear. Sources in `config/cooling.toml`. |
+| D45 | Planner | One LP per policy (CVXPY + HiGHS) over the week + 24 h lookahead with a perfect forecast. Variables: interactive cap shares y[t, c], batch x[a, t, c] for cohorts a (arrival hours) inside their deadline window, late[a], capacity slack s[t]. Interactive headroom is sized from the busiest 5-minute step of each hour. Cost per kWh of IT energy = PUE x price + WUE x water price x stress weight + PUE x carbon x carbon price (high carbon bound). Penalties in USD per GPU-second at the highest cap (ASSUMPTIONS): headroom 1.0 > late 0.1 > delay 0.001 per hour; the delay penalty applies only to "run now" policies, so they use the same solver. |
+| D46 | Policies | baseline: highest cap, run now. cap_only: any cap, run now. shift_only: highest cap, shift. joint: any cap, shift. stacked: shift_only's timing with cap_only's caps for each hour (batch work takes cap_only's batch cap mix weighted by work, or its interactive mix when cap_only ran no batch work that hour). Caps whose TTFT or TPOT break the targets never serve interactive traffic. |
+| D47 | Simulator | 5-minute steps, fluid model. Interactive first (backlog carried if demand exceeds the fleet); latency misses = share of a step's demand above max interactive utilisation x capacity. Batch work uses the room left after the interactive headroom, earliest deadline first, at its planned cap; planned-late work is released at the deadline at the highest cap. IT energy = busy GPU-seconds x busy watts + idle GPU-seconds x idle watts. Metrics count the week's arrivals: all IT energy in week steps plus only the extra (busy minus idle) energy of the week's batch work in the lookahead. |
+| D48 | Metrics and costs | `bill_usd` = electricity + water at local prices (what a bill shows); `weighted_cost_usd` adds the water-stress weight and the carbon price (what the planner minimises). Stress weight = 1 + Aqueduct score (0–5) (ASSUMPTION). Per-token figures divide by the week's arrived tokens, the same for every policy. Carbon at both bounds (D34). The EPA social cost of carbon ($190/t, 2023 report) stays a what-if price only: Executive Order 14154 (Jan 2025) withdrew the interagency estimates and OMB M-25-27 (May 2025) says there is no uniform federal estimate. |
+| D49 | Servers and latency | Host power 267 W per GPU, from "GPU power constitutes on average 60% of server-level power" (Patel et al., ASPLOS 2024) at 400 W. The same host power busy or idle (ASSUMPTION: no published idle figure found), which is conservative. Latency targets from MLPerf Inference v5.1 Llama 3.1 8B Server: TTFT 2 s, TPOT 100 ms (p99), checked against the profile's medians; max interactive utilisation 0.85 (brief). |
+
 ### Sensitivity runs agreed so far (to implement in Phase 4)
 
 - Singapore water stress: sub-basin score (0.0, "Low") instead of the country score (D33).
 - GPU power exponent: 0.2 and 0.3 instead of 0.4 (D35), while the profile is a placeholder.
 - Grid carbon: every result at both bounds (D34); claims use the less favourable one.
 - Carbon price: EPA social cost of carbon (D11).
+- Proposed in Phase 3: random batch labels (D12 rule, D42); the brief's average-utilisation
+  load levels (D43); the dry-cooler facility (D44).
+
+### Phase 4 grid (as revised by D43)
+
+3 sites x peak load 0.6 / 0.8 / 1.0 x batch share 30% / 55% x 5 policies, every point on the
+same traces and inputs.
 
 ## Deviations from the brief
 
@@ -81,6 +105,9 @@ Project decisions agreed during review. Newest decisions are added at the end.
 - **D33:** Singapore's water-stress weight comes from an older Aqueduct version (2.1, country
   level) because Aqueduct 4.0 gives Singapore no country score and its sub-basin score does not
   describe Singapore's water supply.
+- **D42:** Batch labels take API bursts first instead of a random draw of API requests.
+- **D43:** Load levels are set by the busiest 5-minute step (share of the latency headroom)
+  instead of average utilisation; the brief's definition is kept as an option.
 
 ## Open
 
@@ -100,3 +127,15 @@ Project decisions agreed during review. Newest decisions are added at the end.
 
 - **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
   summary file so the README charts are reproducible without rerunning the benchmark.
+
+Phase 3:
+
+- **Supply-air dew-point limit.** 17 °C (ASHRAE A1 allowable) stops direct evaporation after a
+  few kelvin in humid-hot hours (Phoenix in the July monsoon), so the chiller often runs alone.
+  Many hyperscale sites run in the wider A2 envelope (21 °C dew point). Keep A1 as the default
+  and add A2 as a sensitivity run?
+- **Host idle power.** Host power is the same busy or idle (D49) because no published idle
+  figure was found. A lower idle figure would make leaving GPUs idle save more energy.
+- **The placeholder at low utilisation.** With peak-sized load (D43), average utilisation is
+  low, and the placeholder curves (throughput ~ power^0.4) make the lowest caps look
+  attractive for batch work. Measured curves may differ a lot at 150–200 W (D30).

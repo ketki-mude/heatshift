@@ -2,8 +2,9 @@
 
 Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours.
 
-> **Status: Phase 2 (GPU profiler) built, in review; not yet run on a GPU.** No simulation exists
-> yet and there are no results.
+> **Status: Phase 3 (simulation engine) built, in review.** The engine runs on the real inputs,
+> but the benchmark (Phase 4) has not been run, so there are no results yet. The GPU profiler
+> (Phase 2) has not been run on a GPU, so the engine uses a **placeholder** GPU profile.
 > Every number that later appears in this README is written by a script, never by hand
 > (see [Results](#results)).
 
@@ -40,7 +41,9 @@ compares it against four other policies on the same traces: run at full power im
   [docs/profiling.md](docs/profiling.md). It has not been run yet, so the engine uses a
   **placeholder** profile, and every chart and table that depends on it says so.
 - **The data center is simulated:** a simplified cooling model, not a real facility. See
-  [docs/limitations.md](docs/limitations.md).
+  [docs/method.md](docs/method.md) and [docs/limitations.md](docs/limitations.md).
+- **Batch labels are synthetic:** the trace does not say which requests could wait, so a
+  documented rule picks them (bursts of API requests first).
 
 ## Results
 
@@ -62,6 +65,14 @@ make test       # run the tests
 make lint       # ruff checks, as in CI
 cp .env.example .env   # then add your free OpenEI and EIA API keys
 make data       # download, clean and validate all inputs -> data/heatshift.duckdb
+```
+
+Run one simulated scenario (needs `make data`): one site, load level and batch share, all five
+policies, printed as a table labelled SIMULATED.
+
+```bash
+uv run python -m heatshift.engine --site phoenix --load 0.8 --batch-share 0.30
+uv run python -m heatshift.engine --help
 ```
 
 On a rented GPU machine, `make profile` runs the power-cap sweep
@@ -94,7 +105,7 @@ ui/             React + TypeScript app
 | 0 | Setup: packaging, CI, Makefile, skeleton | Done |
 | 1 | Data pipeline: download, clean, validate, DuckDB | Done |
 | 2 | GPU profiler for vLLM power-cap x batch-size sweeps | Built, in review (not yet run on a GPU) |
-| 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Planned |
+| 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Built, in review |
 | 4 | Benchmark grid, figures, generated RESULTS.md | Planned |
 | 5 | Forecasting and rolling re-planning | Planned |
 | 6 | API and UI | Planned |

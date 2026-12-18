@@ -32,7 +32,12 @@ make lint      # ruff check + ruff format --check (what CI runs)
 make fmt       # auto-fix
 make data      # download + validate all inputs (needs .env keys)
 make profile ARGS="--model Qwen/Qwen3-8B --check-only"   # GPU machine only (docs/profiling.md)
+uv run python -m heatshift.engine --site phoenix --load 0.8 --batch-share 0.30   # one scenario
+uv run python -m heatshift.engine.sanity --write   # regenerate the PUE/WUE table in docs/method.md
 ```
+
+Engine method and parameters: `docs/method.md`. Engine tests check rules (conservation,
+capacity, energy balance), never which policy wins.
 
 The profiler changes the GPU power limit and must always restore it (`--restore` after a hard
 kill). vLLM runs only from the Docker image pinned by digest in `config/profile.toml`.
