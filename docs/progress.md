@@ -187,3 +187,16 @@ README block, both generated.
   the real/simulated table. The results block is unchanged.
 - The README's dashboard screenshot is now the dark theme; docs/architecture.md also shows the
   whole page in the light theme (`make screenshots`).
+
+## Static dashboard on GitHub Pages (2026-12-18)
+
+- The dashboard runs with no backend (D66): `make ui-data` exports the API's responses to
+  `ui/public/data/` (committed), and the dashboard reads them unless `VITE_API_URL` is set.
+  `make benchmark`, `make forecast` and `make report` keep the files in step with `results/`;
+  tests on both sides check the files and the names.
+- `.github/workflows/pages.yml` checks the static data, builds with base path `/heatshift/` and
+  publishes to GitHub Pages on every push to `main`. Needs Settings > Pages > Source: GitHub
+  Actions, once.
+- `make dev` and `make demo` still use the API. The nginx image now serves the static data by
+  default. docs/deploy.md and the README make GitHub Pages the live demo; Render, Cloud Run,
+  Vercel and Netlify are optional.

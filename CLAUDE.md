@@ -37,6 +37,7 @@ uv run python -m heatshift.engine.sanity --write   # regenerate the PUE/WUE tabl
 make forecast  # Phase 5 rolling-horizon runs (needs make data)
 make check     # Python lint + tests and dashboard lint/format/typecheck/tests (what CI runs)
 make dev       # API on :8000 + dashboard on :5173;  make demo = build and serve both on :8000
+make ui-data   # results/ -> ui/public/data, the static dashboard data (GitHub Pages, D66)
 ```
 
 Engine method and parameters: `docs/method.md`. Engine tests check rules (conservation,

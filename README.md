@@ -2,6 +2,8 @@
 
 Heat-aware AI inference: lower GPU power when cooling is expensive, and run flexible AI jobs in cooler, cheaper hours, without slowing down users.
 
+**Live demo:** [ketki-mude.github.io/heatshift](https://ketki-mude.github.io/heatshift/), the dashboard as a static site.
+
 ## 1. Problem Statement
 
 AI models run on powerful chips called GPUs. GPUs turn electricity into heat, and removing that heat takes more electricity and often water. How much depends on the hour:
@@ -160,7 +162,7 @@ The dashboard tells the results as one page, for readers who are not experts:
 - **Try it yourself:** how much work can wait and a carbon price; only combinations that were simulated can be picked.
 - **For experts:** every detailed chart and table, folded away.
 
-Every number comes from the API, and every label (simulated, provisional, assumed flexible jobs) comes with the results it describes. Run it with `make demo` (see [Installation](#9-installation)). More: [docs/architecture.md](docs/architecture.md#dashboard-ui).
+**Open it at [ketki-mude.github.io/heatshift](https://ketki-mude.github.io/heatshift/).** It is a static site on GitHub Pages with no backend: it reads the committed results, exported as JSON files that are exactly what the API would return. Every number comes from those results, and every label (simulated, provisional, assumed flexible jobs) comes with the results it describes. To run it locally with the API, use `make demo` (see [Installation](#9-installation)). More: [docs/architecture.md](docs/architecture.md#dashboard-ui).
 
 ## 8. Technical Architecture
 
@@ -171,6 +173,7 @@ flowchart LR
     engine --> results["Results files<br/>(committed)"]
     results --> report["RESULTS.md and<br/>this README"]
     results --> api["API"] --> ui["Dashboard"]
+    results --> static["Static JSON<br/>make ui-data"] --> ui
 ```
 
 | Part | What it does | Code |
@@ -182,7 +185,7 @@ flowchart LR
 | Simulator | Runs the plan in 5-minute steps: serves the traffic, adds up energy, records missed response times and late work | [simulator.py](src/heatshift/engine/simulator.py) |
 | Metrics | Energy, water, cost and carbon per token; peak power; service quality | [metrics.py](src/heatshift/engine/metrics.py) |
 | Forecasts | Archived day-ahead weather forecasts, a traffic forecast and yesterday's grid carbon; the planner re-plans every hour with them | [forecasting/](src/heatshift/forecasting/), [rolling.py](src/heatshift/engine/rolling.py) |
-| API and dashboard | Serve the generated results, with their labels, to an interactive dashboard | [api/](src/heatshift/api/), [ui/](ui/) |
+| API and dashboard | Serve the generated results, with their labels, to an interactive dashboard; the same responses are exported as static files for GitHub Pages | [api/](src/heatshift/api/), [ui/](ui/) |
 
 Built with Python, DuckDB and Parquet; CVXPY and the HiGHS solver for the planner; LightGBM for traffic forecasts; vLLM on an NVIDIA GPU for measuring GPU speed and power; FastAPI for the read-only API; React, TypeScript, Recharts and Tailwind CSS for the dashboard; Docker images for both.
 
@@ -202,13 +205,14 @@ This installs everything, builds the dashboard and serves it with the API at htt
 | --- | --- |
 | `make dev` | API and dashboard with live reload while you edit |
 | `make check` | Everything CI checks: lint and tests for the Python code and the dashboard |
-| `make report` | Rebuilds RESULTS.md, the figures and this README's results from `results/` |
+| `make report` | Rebuilds RESULTS.md, the figures, this README's results and the dashboard's static data from `results/` |
+| `make ui-build` | Builds the static dashboard (the GitHub Pages site) into `ui/dist` |
 | `make help` | Lists every command |
 
 To recompute every result from the raw data, copy `.env.example` to `.env`, add the free EIA and OpenEI API keys, and run `make data`, `make benchmark` and `make forecast`.
 
 - Measuring a real GPU: [docs/profiling.md](docs/profiling.md).
-- Deploying the API and dashboard: [docs/deploy.md](docs/deploy.md).
+- Deploying: the live demo is published to GitHub Pages on every push to `main`; hosting the API or the dashboard elsewhere (Render, Cloud Run, Vercel, Netlify) is optional. See [docs/deploy.md](docs/deploy.md).
 
 ## 10. References and License
 

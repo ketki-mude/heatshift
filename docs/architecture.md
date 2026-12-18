@@ -46,11 +46,12 @@ Each stage writes files the next one reads, so a stage can be rerun alone:
 | --- | --- | --- | --- | --- |
 | Ingestion | `make data` | public sources (cached in `data/raw/`) | `data/processed/*.parquet`, `data/heatshift.duckdb` | `.env` keys, network |
 | GPU profiling | `make profile` | a vLLM server on an NVIDIA GPU | `profiler_runs/<run>/` | GPU (not run yet) |
-| Benchmark | `make benchmark` | DuckDB, `config/*.toml` | `results/summary.parquet`, `hourly.parquet`, `meta.json`, figures, RESULTS.md, README block | `make data` |
+| Benchmark | `make benchmark` | DuckDB, `config/*.toml` | `results/summary.parquet`, `hourly.parquet`, `meta.json`, figures, RESULTS.md, README block, `ui/public/data/` | `make data` |
 | Forecast runs | `make forecast` | DuckDB, `config/forecast.toml` | `results/forecast_*.parquet` (including the peak-margin sweep, `forecast_margin.parquet`), RESULTS.md section | `make data` |
-| Report only | `make report` | `results/` | figures, RESULTS.md, README block | nothing |
+| Report only | `make report` | `results/` | figures, RESULTS.md, README block, `ui/public/data/` | nothing |
+| Static data | `make ui-data` | `results/` (through the API code) | `ui/public/data/*.json` (committed) | nothing |
 | API | `make api` | `results/` | JSON over HTTP | nothing |
-| Dashboard | `make dev`, `make demo` | the API | a web page | Node 22+ |
+| Dashboard | `make ui-build` (static), `make dev`, `make demo` (with the API) | `ui/public/data/` or the API | a web page; on GitHub Pages from every push to `main` | Node 22+ |
 
 Because `results/` is committed, everything from `make report` down runs on a fresh clone with
 no keys and no downloads.
@@ -139,7 +140,8 @@ forecasts in place of the true inputs, and advances the simulator one hour at a 
 
 - **Numbers:** only from `results/`, written by `make benchmark` and `make forecast`. RESULTS.md,
   the README block between the generated markers, the figures, the API and the dashboard all read
-  those files. Data-dependent sentences ("most of the saving comes from ...") are chosen by code
+  those files (the dashboard through the API, or through the API's responses saved as static
+  files in `ui/public/data/`). Data-dependent sentences ("most of the saving comes from ...") are chosen by code
   from the numbers.
 - **Labels:** every result row carries `simulated`, `gpu_profile_is_synthetic`,
   `cap_results_provisional` and `batch_labels_are_synthetic`. `experiments.common.result_labels`
@@ -162,6 +164,16 @@ forecasts in place of the true inputs, and advances the simulator one hour at a 
 | `GET /api/forecast` | forecast-mode results, share of the saving kept, forecast accuracy |
 
 OpenAPI documentation is served at `/api/docs`.
+
+### Static export (D66)
+
+`make ui-data` (`src/heatshift/api/export.py`) saves the API's responses to every request the
+dashboard makes as JSON files in `ui/public/data/`: `meta.json`, `carbon-sweep.json`,
+`sensitivity.json`, `forecast.json`, one `grid/<site>_<load>_<share>.json` per grid point and
+one `hourly/<run id>.json` per carbon-sweep run. Each file is the response body byte for byte,
+labels included, requested in-process (no server). `make benchmark`, `make forecast` and
+`make report` rewrite the files, which are committed; `tests/test_static_export.py` fails if they
+differ from `results/`, and the Pages workflow checks the same before it deploys.
 
 ## Dashboard (`ui/`)
 
@@ -186,7 +198,8 @@ with every detailed chart still one click away. From the top:
 
 ![HeatShift dashboard in light mode: The Dalles, the whole page with the expert sections folded](images/dashboard-full.png)
 
-Every number comes from the API. Sentences that make a claim are chosen from the data in
+Every number comes from the API's responses: the static files by default, or the live API when
+the build sets `VITE_API_URL`. Sentences that make a claim are chosen from the data in
 `src/lib/story.ts` (tested in `story.test.ts`): the headline, the day's heading and "planning
 both together saves the most" are used only when the served results support them, with neutral
 wording otherwise; an hour is described as running or holding work that can wait only when the
@@ -194,7 +207,8 @@ GPU counts make it clear (a power cap alone also lengthens GPU time). The labels
 provisional, synthetic batch labels) and the footer line come from the API's labels.
 
 React + TypeScript (Vite), Tailwind CSS with shadcn/ui-style components on Radix, Recharts and
-TanStack Query (D60). `src/lib/api.ts` types the API; `src/lib/queries.ts` holds the query hooks
+TanStack Query (D60). `src/lib/api.ts` types the API and maps each request to its static file
+(`staticPath`), refusing any request that was not exported; `src/lib/queries.ts` holds the query hooks
 (results never go stale while the page is open); `src/components/story/` holds the page's
 sections and `src/components/` the expert charts. The site, carbon price and flexible share are
 kept in the URL. Colours are fixed per policy and per site in `src/index.css` (light and dark
@@ -211,5 +225,7 @@ steps of the same validated palette as the figures).
 
 ## Deployment
 
-Docker images in `docker/`, hosting configs for Render, Cloud Run, Vercel and Netlify, and the
-steps in [deploy.md](deploy.md). Nothing is deployed from this repository.
+The live demo is the static dashboard on GitHub Pages, https://ketki-mude.github.io/heatshift/,
+published by `.github/workflows/pages.yml` on every push to `main` (base path `/heatshift/` from
+`HEATSHIFT_BASE_PATH`). Optional: Docker images in `docker/` and hosting configs for Render, Cloud
+Run, Vercel and Netlify, with the steps in [deploy.md](deploy.md); nothing is deployed to them.

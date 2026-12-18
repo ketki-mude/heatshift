@@ -1,4 +1,5 @@
-# Render Blueprint for the HeatShift API (docs/deploy.md). Not deployed by this repository.
+# Render Blueprint for the HeatShift API (docs/deploy.md). Optional: the dashboard needs no API
+# (it reads ui/public/data); deploy this only to offer the API itself.
 services:
   - type: web
     name: heatshift-api
@@ -9,6 +10,6 @@ services:
     healthCheckPath: /api/health
     autoDeploy: false
     envVars:
-      # The dashboard's origin, e.g. https://heatshift.vercel.app (comma-separated for several).
+      # The dashboard's origin, e.g. https://ketki-mude.github.io (comma-separated for several).
       - key: HEATSHIFT_CORS_ORIGINS
         sync: false
