@@ -425,28 +425,6 @@ flowchart TB
 
 ---
 
-## 16. Project Structure
-
-```text
-HeatShift/
-├── src/heatshift/
-│   ├── ingestion/       # Data collection and cleaning
-│   ├── profiler/        # GPU performance testing
-│   ├── engine/          # Simulation and optimization
-│   ├── experiments/     # Benchmarking
-│   ├── forecasting/     # Future workload predictions
-│   └── api/             # Backend API
-├── config/              # Configuration settings, each value with its source
-├── data/                # Datasets
-├── docs/                # Documentation
-├── notebooks/           # Data analysis and visualization
-├── results/             # Experiment results
-├── tests/               # Automated tests
-├── ui/                  # Frontend dashboard
-└── README.md
-```
-
----
 
 ## 17. Limitations
 
