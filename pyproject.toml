@@ -1,0 +1,79 @@
+[project]
+name = "heatshift"
+version = "0.1.0"
+description = "Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "ketki-mude" }]
+requires-python = ">=3.11"
+dependencies = [
+    "cvxpy>=1.9.4",
+    "duckdb>=2.0.1",
+    "fastapi>=0.168.3",
+    "highspy>=1.16.1",
+    "httpx>=0.29.0",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "python-dotenv>=1.2.4",
+    "uvicorn>=0.58.0",
+]
+
+[project.urls]
+Repository = "https://github.com/ketki-mude/heatshift"
+
+[project.optional-dependencies]
+# GPU profiling: installed only on the rented GPU machine (Phase 2).
+# How vLLM itself is installed is an open decision: see docs/decisions.md.
+profile = [
+    "nvidia-ml-py>=13.620.70",
+]
+# Plots notebook for profiling results (Phase 2).
+notebook = [
+    "jupyter>=1.1.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["ui"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "NPY",  # numpy-specific rules
+    "RUF",  # ruff-specific rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*.ipynb" = ["E402"]  # imports after markdown cells are normal in notebooks
+
+# -------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+markers = [
+    "data: needs downloaded data (run `make data` first); skipped when the data is absent",
+    "gpu: needs an NVIDIA GPU with NVML; skipped elsewhere",
+    "slow: takes more than a few seconds",
+]
