@@ -13,5 +13,6 @@ Each value has a comment that gives its source or marks it as an assumption.
 | `simulation.toml` | Cluster, workload labels and load levels, latency targets, host power, planner penalties | engine (Phase 3) |
 | `economics.toml` | Carbon price and scenarios, water-stress weight | engine (Phase 3) |
 | `benchmark.toml` | Benchmark grid, default point, sensitivity runs, carbon-price sweep | experiments (Phase 4) |
+| `forecast.toml` | Rolling window, weather publication margin, traffic models and LightGBM settings, forecast runs | forecasting, experiments (Phase 5) |
 
 How the values are used: [docs/method.md](../docs/method.md).

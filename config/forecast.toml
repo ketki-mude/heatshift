@@ -1,0 +1,47 @@
+# Phase 5: forecasts and rolling-horizon planning (D55; heatshift.forecasting,
+# heatshift.engine.rolling, heatshift.experiments.forecast_benchmark; `make forecast`).
+
+[rolling]
+# The planner re-plans at the start of every hour over the next `window_hours` and carries out
+# only that hour. ASSUMPTION: 48 h = the 24 h batch deadline (brief) + 24 h, so every batch cohort
+# that has arrived or arrives in the next 24 h has its whole deadline window inside the plan.
+window_hours = 48
+
+[weather]
+# Archived forecasts (config/data.toml [open_meteo_previous_runs]). For an hour L hours ahead of
+# the decision the planner uses the run issued N = floor((L + margin) / 24) + 1 days before the
+# valid hour. ASSUMPTION: a 12 h margin for the time a model run takes to be computed and
+# published, so the planner never uses a run it could not have had at the decision time.
+availability_margin_hours = 12
+
+[traffic]
+# Trained only on the trace's hours before the analysis week (29 May - 14 July 2024 on the aligned
+# calendar), each Monday-to-Sunday week labelled with the same batch rule as the analysis week.
+history_start = 2024-05-29
+models = ["lightgbm", "seasonal_naive"]   # seasonal naive: the same hour one week earlier
+
+[traffic.lightgbm]
+# Fixed in advance; not tuned on the analysis week. ASSUMPTION: common defaults for a small
+# tabular problem (about 40k rows per series).
+n_estimators = 400
+learning_rate = 0.05
+num_leaves = 31
+min_child_samples = 20
+subsample = 0.8
+subsample_freq = 1
+colsample_bytree = 0.9
+seed = 20240715
+
+[carbon]
+# Seasonal naive: the same hour on the most recent day already observed. No model is trained.
+model = "seasonal_naive_daily"
+
+[runs]
+# The default point of config/benchmark.toml, at each site. Modes:
+# - perfect: one plan for the whole week, perfect forecast (Phase 4);
+# - rolling_perfect: re-planned every hour, perfect forecast (isolates the rolling window);
+# - rolling_<model>: re-planned every hour with real forecasts (weather, carbon, traffic model).
+carbon_prices = [0, 190]
+modes = ["perfect", "rolling_perfect", "rolling_lightgbm", "rolling_seasonal_naive"]
+# Modes run at the non-zero carbon price, where the carbon forecast matters.
+modes_with_carbon_price = ["perfect", "rolling_perfect", "rolling_lightgbm"]

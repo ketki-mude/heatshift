@@ -14,6 +14,10 @@ log = logging.getLogger("heatshift.ingestion")
 TABLES = {
     "requests": "AI request traces (BurstGPT, Azure LLM Inference 2023). One row per request.",
     "weather": "Hourly 2 m temperature and relative humidity per site (Open-Meteo, ERA5).",
+    "weather_forecast": (
+        "Archived day-ahead forecasts of temperature and humidity per site and lead day"
+        " (Open-Meteo Previous Runs, ECMWF IFS)."
+    ),
     "prices": "Hourly electricity energy price per site, USD/kWh (energy charges only).",
     "carbon": "Hourly grid carbon intensity per site, kg CO2/kWh, as a low-high range.",
     "grid_generation": "EIA-930 hourly net generation by fuel type per balancing authority.",

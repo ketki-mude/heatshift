@@ -26,6 +26,7 @@ live in [`config/data.toml`](../config/data.toml) and [`config/sites.toml`](../c
 | `requests` | request | `trace`, `t_offset_s`, `aligned_local_time`, `model`, `log_type`, `request_tokens`, `response_tokens`, `failed` |
 | `trace_alignment` | (one row) | how BurstGPT is mapped onto the calendar (see below) |
 | `weather` | site x hour | `temp_c`, `rh_pct`, `grid_latitude`, `grid_longitude` |
+| `weather_forecast` | site x hour x lead day | `lead_days` (1–7: issued 24 x N hours before the valid hour), `temp_c`, `rh_pct`, `model` |
 | `prices` | site x hour | `price_usd_per_kwh`, `tariff_period`, `tariff_id` |
 | `carbon` | site x hour | `kg_co2_per_kwh_low`, `kg_co2_per_kwh_high` (a range, see below), `resolution` (`hourly` / `annual_average`), `is_imputed`, `share_other` |
 | `grid_generation` | BA x hour x fuel | `mwh` (EIA-930 net generation) |
@@ -88,6 +89,18 @@ table, and an `is_synthetic` flag. Only `gpu_profile` is synthetic today.
 - **Citation:** Zippenfenig, P. (2023). *Open-Meteo.com Weather API.* Zenodo.
   https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). *ERA5 hourly data on single
   levels from 1940 to present.* ECMWF. https://doi.org/10.24381/cds.adbb2d47
+
+### Open-Meteo Previous Runs API: archived weather forecasts (Phase 5)
+
+- **What:** the hourly 2 m temperature and relative humidity that the ECMWF IFS 0.25° model
+  *forecast* for each site, 27 May to 31 July 2024, as issued 1 to 7 days before each valid hour
+  (`previous_dayN`). Used by the rolling planner instead of a trained weather model (D55). Coverage
+  was checked: every hour of the window, every lead day, all three sites; `make data` fails if the
+  lead days the planner reads have a gap in the analysis week.
+- **Link:** https://open-meteo.com/en/docs/previous-runs-api (no API key needed)
+- **Licence:** CC BY 4.0 (Open-Meteo); model providers' terms: https://open-meteo.com/en/licence
+- **Citation:** Zippenfenig, P. (2023). *Open-Meteo.com Weather API.* Zenodo.
+  https://doi.org/10.5281/ZENODO.7970649; forecasts from ECMWF IFS (open data).
 
 ### US electricity tariffs: OpenEI Utility Rate Database (Phoenix) and the utility's own schedule (The Dalles)
 

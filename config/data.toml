@@ -46,6 +46,25 @@ variables = ["temperature_2m", "relative_humidity_2m"]
 licence = "CC-BY-4.0 (Open-Meteo); contains modified Copernicus Climate Change Service information"
 citation = "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; Hersbach, H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. ECMWF. https://doi.org/10.24381/cds.adbb2d47"
 
+[open_meteo_previous_runs]
+# Phase 5 (D55): archived day-ahead forecasts, not a trained weather model. Open-Meteo's Previous
+# Runs API keeps each model run: `<variable>_previous_dayN` is "the value predicted 24 x N hours
+# before" the valid time (https://open-meteo.com/en/docs/previous-runs-api; "Most models are
+# archived from January 2024"). Checked by request: ECMWF IFS 0.25 returned every hour of
+# 14-23 July 2024 for Phoenix for previous_day1 and previous_day7.
+source = "open_meteo_previous_runs"
+title = "Open-Meteo Previous Runs API (archived ECMWF IFS 0.25 deg forecasts)"
+url = "https://previous-runs-api.open-meteo.com/v1/forecast"
+# Same model family as the ERA5 reanalysis used as the "actual" weather; fixed, not best_match.
+model = "ecmwf_ifs025"
+variables = ["temperature_2m", "relative_humidity_2m"]
+# All seven are downloaded (for the accuracy table). The lead days the rolling planner reads
+# (1-3 with a 48 h window and 12 h margin, config/forecast.toml) must cover the analysis week and
+# lookahead; ingestion.validate derives them from forecast.toml.
+lead_days = [1, 2, 3, 4, 5, 6, 7]
+licence = "CC-BY-4.0 (Open-Meteo; model providers' terms: https://open-meteo.com/en/licence)"
+citation = "Zippenfenig, P. (2023). Open-Meteo.com Weather API. Zenodo. https://doi.org/10.5281/ZENODO.7970649; forecasts: ECMWF IFS (open data)"
+
 # -------------------------------------------------------------------------- tariffs
 [urdb]
 url = "https://api.openei.org/utility_rates"

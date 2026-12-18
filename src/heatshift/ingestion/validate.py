@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from heatshift import config
 from heatshift.config import Window
 
 TRACES = {"burstgpt", "azure_code", "azure_conv"}
@@ -155,10 +156,56 @@ def check_consistency(frames: dict[str, pd.DataFrame], window: Window) -> list[s
     return p
 
 
+def check_weather_forecast(
+    df: pd.DataFrame, weather: pd.DataFrame, window: Window, required_leads: list[int]
+) -> list[str]:
+    """Forecast rows: unique, on the weather table's hours, complete where the planner needs them.
+
+    Hours the planner uses (analysis week + lookahead) must have every required lead; other
+    hours may be missing (reported in the sources note), but present values must be plausible.
+    """
+    name = "weather_forecast"
+    p = _provenance(df, name)
+    if df.duplicated(["site_id", "ts_utc", "lead_days"]).any():
+        p.append(f"{name}: duplicate (site_id, ts_utc, lead_days) rows")
+    if not set(required_leads) <= set(df["lead_days"]):
+        p.append(f"{name}: missing lead days {sorted(set(required_leads) - set(df['lead_days']))}")
+    keys = weather[["site_id", "ts_utc"]].drop_duplicates()
+    for lead, g in df.groupby("lead_days"):
+        got = g[["site_id", "ts_utc"]].merge(keys, how="outer", indicator=True)
+        if (got["_merge"] != "both").any():
+            p.append(f"{name}: lead {lead} hours differ from the weather table")
+    start = pd.Timestamp(window.analysis_start)
+    end = start + pd.Timedelta(days=window.analysis_days, hours=window.lookahead_hours)
+    need = df[df["lead_days"].isin(required_leads)]
+    need = need[(need["ts_local"] >= start) & (need["ts_local"] < end)]
+    for col in ("temp_c", "rh_pct"):
+        if need[col].isna().any():
+            p.append(f"{name}: {int(need[col].isna().sum())} missing {col} in the analysis week")
+    present = df.dropna(subset=["temp_c", "rh_pct"])
+    p += _range(present, name, "temp_c", -50, 60)
+    p += _range(present, name, "rh_pct", 0, 100)
+    return p
+
+
+def planner_lead_days() -> list[int]:
+    """Lead days the rolling planner reads (config/forecast.toml: window and publication margin;
+    the same rule as forecasting.site.lead_days, at most 7)."""
+    fc = config.load("forecast")
+    window, margin = fc["rolling"]["window_hours"], fc["weather"]["availability_margin_hours"]
+    return sorted({min(7, (lead + margin) // 24 + 1) for lead in range(window)})
+
+
 def validate_all(frames: dict[str, pd.DataFrame], window: Window) -> list[str]:
     return (
         check_requests(frames["requests"], window)
         + check_weather(frames["weather"])
+        + check_weather_forecast(
+            frames["weather_forecast"],
+            frames["weather"],
+            window,
+            planner_lead_days(),
+        )
         + check_prices(frames["prices"])
         + check_carbon(frames["carbon"])
         + check_sites(frames["sites"])

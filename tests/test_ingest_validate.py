@@ -37,6 +37,13 @@ def frames(small_window):
     return {
         "requests": requests,
         "weather": hourly(w, temp_c=25.0, rh_pct=50.0),
+        "weather_forecast": pd.concat(
+            [
+                hourly(w, lead_days=n, temp_c=24.0, rh_pct=55.0, model="m")
+                for n in validate.planner_lead_days()
+            ],
+            ignore_index=True,
+        ),
         "prices": hourly(w, price_usd_per_kwh=0.08),
         "carbon": hourly(w, kg_co2_per_kwh_low=0.4, kg_co2_per_kwh_high=0.45, is_imputed=False),
         "sites": pd.DataFrame(

@@ -27,6 +27,7 @@ from heatshift.ingestion.sites import build_sites
 from heatshift.ingestion.tariffs import build_prices
 from heatshift.ingestion.traces import build_requests
 from heatshift.ingestion.weather import build_weather
+from heatshift.ingestion.weather_forecast import build_weather_forecast
 
 log = logging.getLogger("heatshift.ingestion")
 
@@ -41,6 +42,7 @@ def run(force: bool = False) -> list[str]:
         write_parquet(requests, "requests")
         write_parquet(pd.DataFrame([alignment]), "trace_alignment")
         write_parquet(build_weather(ctx, data_cfg, sites, window), "weather")
+        write_parquet(build_weather_forecast(ctx, data_cfg, sites, window), "weather_forecast")
         write_parquet(build_prices(ctx, data_cfg, sites, window), "prices")
         carbon, generation = build_carbon(ctx, data_cfg, sites, window)
         write_parquet(carbon, "carbon")
