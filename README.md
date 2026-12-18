@@ -466,7 +466,7 @@ The dashboard shows every result next to the labels it carries. Choose a site an
 - GPU performance measurements are pending.
 - The cooling model simplifies real-world cooling systems.
 - Flexible AI tasks are identified using assumptions.
-- The main results assume the planner knows the coming traffic and weather exactly. A separate run with real forecasts (see Results) shows how much survives; the planner keeps no extra headroom for forecast errors.
+- The main results assume the planner knows the coming traffic and weather exactly. A separate run with real forecasts (see Results) shows how much survives. There the planner keeps a fixed safety margin for traffic peaks, chosen on the same week it is tested on, and that margin costs a large part of the saving.
 - Real-world performance may vary across hardware, locations and workloads.
 - Energy, cost and environmental savings have yet to be validated.
 

@@ -133,5 +133,24 @@ README block, both generated.
 - GPU profiling (`make profile`, docs/profiling.md) and the four open Phase 2 questions in
   decisions.md. Until then every power-cap result stays PROVISIONAL.
 - Deployment (docs/deploy.md): accounts, then the API and the dashboard.
-- The open question on headroom for forecast error (decisions.md, Open).
 - Rotate the EIA and OpenEI API keys.
+
+## Phase 7 review follow-up (2026-12-18)
+
+- **Safety margin for traffic peaks (D63).** New `peak_margin` in config/forecast.toml and
+  `rolling.with_peak_margin`; `make forecast` sweeps the margin with both traffic forecasts
+  (`results/forecast_margin.parquet`). RESULTS.md, Forecasts, has a figure and a table of saving
+  against latency misses, and states the smallest margin that brings misses to 0.00%. The
+  values first asked for (0-15%) were not enough, so the sweep goes up to +300%; the default is
+  +175%, at a large cost in saving. The API serves the margin and the dashboard mentions it.
+- **Overloaded runs.** RESULTS.md, Service, lists each run in which the baseline misses (the
+  "average utilisation 65%" sensitivity run at each site) with its load, flexible share, how far
+  the busiest 5 minutes exceed the headroom at full power, and every policy's misses, with a
+  generated explanation. Two new scenario outputs back it (D64).
+- **Absolute water.** Every water percentage in RESULTS.md, and the README results table, shows
+  litres per billion tokens beside it (D64).
+- D60 approved; `httpx2` noted as a future upgrade (decisions.md, Open).
+- Tests: the margin (non-negative, changes only the peak forecast, conservation and capacity
+  with a margin), the headroom load at peak and doubled traffic, the margin rule, the sweep
+  repeating the main run at the default, the overload table, the water formatting and the API
+  margin.

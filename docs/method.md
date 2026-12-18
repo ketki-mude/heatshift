@@ -401,6 +401,15 @@ on the latest day already seen, the last observed hour, the mean of the last 24 
 24 h a week earlier. Settings are fixed in `config/forecast.toml` and were not tuned on the
 analysis week. The trace is the same at every site, so the traffic forecast is too.
 
+**Safety margin for traffic peaks (D63).** With a real traffic forecast the reserve constraint
+of section 5 uses (1 + m) x the forecast busiest step instead of the forecast itself
+(`rolling.with_peak_margin`); nothing else in the forecast changes. m = `peak_margin` in
+`config/forecast.toml`; the perfect-forecast modes use m = 0. `make forecast` also sweeps m
+(`[runs] peak_margin_sweep`) with both traffic forecasts at carbon price $0 and writes
+`results/forecast_margin.parquet`. The default is the smallest swept m at which every planned
+policy at every site misses the latency target for less than 0.005% of interactive tokens with
+the LightGBM forecast; the report computes this and states whether the config matches it.
+
 **Modes reported** (`experiments/forecast_benchmark.py`, `make forecast`), at the default point
 of the benchmark and carbon prices $0 and $190/t:
 
@@ -415,7 +424,8 @@ errors / sum of actual values) for traffic, carbon and the planning cost, and as
 error for the weather against ERA5 (the weather the facility is simulated with).
 
 **What the tests check** (`tests/test_rolling.py`): the window LP equals the full planner on the
-same inputs; tokens are conserved and capacity holds under perfect and wrong forecasts; every
+same inputs; tokens are conserved and capacity holds under perfect and wrong forecasts and with
+a peak margin; the margin must be ≥ 0 and changes only the busiest-step forecast; every
 cohort is fully released and never before it arrives; timing-only uses only the highest cap; the
 simulator refuses hours out of order or an unfinished result; a forecast never uses a weather run
 issued after the decision or a carbon or traffic value from the future; the forecast models run

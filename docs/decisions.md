@@ -126,9 +126,16 @@ Chosen by the project owner when approving Phase 3.
 | --- | --- | --- |
 | D58 | API | Read-only FastAPI over the committed results (D54, D57); it never simulates, so it needs no data and no API keys. Every response with result rows also carries the labels those rows need, chosen from their flags by one shared function (`experiments.common.result_labels`), the same one the figures use. CORS is off unless `HEATSHIFT_CORS_ORIGINS` lists origins. The API serves a built dashboard at `/` when one exists (`make demo`). |
 | D59 | Carbon-price what-if | The dashboard's control moves only between the simulated sweep prices ($0-300/t, config/benchmark.toml); the API refuses other prices. Nothing is interpolated: each position is a full simulated week. |
-| D60 | Dashboard packages | The pre-approved stack (React, TypeScript, Vite, Tailwind CSS, shadcn/ui-style components on Radix, Recharts, TanStack Query, ESLint, Prettier, Vitest, React Testing Library) plus only the packages those tools need to work: `@radix-ui/react-slider`, `@radix-ui/react-toggle-group`, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn/ui's own dependencies), `react-is` (a Recharts peer), `@vitejs/plugin-react`, `@tailwindcss/vite`, `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`, `eslint-config-prettier`, `jsdom`, `@testing-library/dom`, `@testing-library/jest-dom`, `@testing-library/user-event`, `@types/react`, `@types/react-dom`, `@types/node`. No icon library (inline SVG instead of lucide-react). TypeScript stays on 6.0 because typescript-eslint supports TypeScript < 6.1. |
+| D60 | Dashboard packages | **Approved in review (2026-12-18).** The pre-approved stack (React, TypeScript, Vite, Tailwind CSS, shadcn/ui-style components on Radix, Recharts, TanStack Query, ESLint, Prettier, Vitest, React Testing Library) plus only the packages those tools need to work: `@radix-ui/react-slider`, `@radix-ui/react-toggle-group`, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn/ui's own dependencies), `react-is` (a Recharts peer), `@vitejs/plugin-react`, `@tailwindcss/vite`, `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`, `eslint-config-prettier`, `jsdom`, `@testing-library/dom`, `@testing-library/jest-dom`, `@testing-library/user-event`, `@types/react`, `@types/react-dom`, `@types/node`. No icon library (inline SVG instead of lucide-react). TypeScript stays on 6.0 because typescript-eslint supports TypeScript < 6.1. |
 | D61 | Images and hosting | `docker/api.Dockerfile` (Python 3.12, uv, non-root) and `docker/ui.Dockerfile` (Node build, nginx), base images pinned by digest. CI builds and smoke-tests both and pushes nothing. Hosting configs for Render, Cloud Run, Vercel and Netlify are written but not used (docs/deploy.md). |
 | D62 | Screenshots | README screenshots come from `make screenshots` (headless Chrome's own `--screenshot` flag against the built dashboard), so no browser-automation package is added. |
+
+## 2026-12-18: Phase 7 review answers
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D63 | Safety margin for traffic peaks | Resolves the open question on headroom for forecast error. With real traffic forecasts the planner keeps latency headroom for (1 + `peak_margin`) x the forecast busiest 5-minute step of each hour (`rolling.with_peak_margin`; `config/forecast.toml`). The perfect-forecast modes use no margin. Not tuned to one value: `make forecast` sweeps 0, 5, 10, 15, 25, 50, 75, 100, 125, 150, 175, 200, 250 and 300% with both traffic forecasts at the default point and carbon price $0 (`results/forecast_margin.parquet`; RESULTS.md, Forecasts, has the figure and table). Rule, fixed before the sweep: the default is the smallest swept margin at which every planned policy at every site misses the latency target for 0.00% of interactive tokens (< 0.005%) with the LightGBM traffic forecast; the report computes it and says whether the config matches. Outcome at the time of the decision (current numbers: RESULTS.md, Forecasts): 0-15%, the values first asked for, barely reduce LightGBM's misses, so the sweep was extended upwards; misses first reach 0.00% at **+175%**, which is the default. The cost is large: with LightGBM, HeatShift keeps roughly half of its perfect-forecast saving instead of nearly all of it. The seasonal-naive forecast needs a larger margin. Caveats: chosen in-sample (on the week it is evaluated on) and on the swept grid, so zero misses on another week are not guaranteed. A quantile (for example 90th-percentile) peak forecast was the other option; the multiplicative margin was simpler on the existing forecasts and is what was swept. |
+| D64 | Overloaded runs and absolute water | RESULTS.md lists every run in which the baseline misses more than 0.01% (the three "average utilisation 65%" sensitivity runs, D14's load basis), with each policy's misses and two new per-run columns from `engine.scenario`: `peak_step_headroom_pct` (busiest 5-minute step of interactive demand at full power, as % of the latency headroom) and `steps_over_headroom_pct` (share of the week's steps above 100%). Every water percentage in RESULTS.md (and the README results table) now shows litres per billion tokens beside it, so a large percentage of a small baseline (The Dalles) can be read against the absolute amount. |
 
 ## Deviations from the brief
 
@@ -143,12 +150,11 @@ Chosen by the project owner when approving Phase 3.
 
 ## Open
 
-- **Headroom for forecast error (Phase 5).** With real forecasts the planner keeps headroom
-  only for the forecast busiest step, and LightGBM on log1p under-predicts peaks, so some
-  interactive tokens miss the latency target (RESULTS.md, Forecasts). Options: a safety margin
-  on the forecast peak, a quantile (for example 90th percentile) peak forecast, or keeping the
-  highest cap when the forecast is uncertain. Not tuned, because the choice trades energy for
-  misses and changes the results; left for review.
+- **Future upgrade: `httpx2` for the API tests.** Starlette warns that using `httpx` with its
+  test client (`fastapi.testclient.TestClient`, used by `tests/test_api.py`) is deprecated and
+  asks for the `httpx2` package. Left as is in review (2026-12-18): the tests pass and adding a
+  package needs approval. Revisit when Starlette drops `httpx` support or the warning becomes an
+  error.
 - **How measured profiles enter the `gpu_profile` table (decide when a run exists).**
   Proposal: `make data` adds the `gpu_profile.parquet` of each chosen run from
   `profiler_runs/`. The measured Qwen3-8B profile becomes the default (`is_default`) and the

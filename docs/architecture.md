@@ -47,7 +47,7 @@ Each stage writes files the next one reads, so a stage can be rerun alone:
 | Ingestion | `make data` | public sources (cached in `data/raw/`) | `data/processed/*.parquet`, `data/heatshift.duckdb` | `.env` keys, network |
 | GPU profiling | `make profile` | a vLLM server on an NVIDIA GPU | `profiler_runs/<run>/` | GPU (not run yet) |
 | Benchmark | `make benchmark` | DuckDB, `config/*.toml` | `results/summary.parquet`, `hourly.parquet`, `meta.json`, figures, RESULTS.md, README block | `make data` |
-| Forecast runs | `make forecast` | DuckDB, `config/forecast.toml` | `results/forecast_*.parquet`, RESULTS.md section | `make data` |
+| Forecast runs | `make forecast` | DuckDB, `config/forecast.toml` | `results/forecast_*.parquet` (including the peak-margin sweep, `forecast_margin.parquet`), RESULTS.md section | `make data` |
 | Report only | `make report` | `results/` | figures, RESULTS.md, README block | nothing |
 | API | `make api` | `results/` | JSON over HTTP | nothing |
 | Dashboard | `make dev`, `make demo` | the API | a web page | Node 22+ |

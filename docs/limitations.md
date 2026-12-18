@@ -98,11 +98,13 @@ project is built; each item says where it applies.
 - The Phase 4 benchmark and the sensitivity runs assume a **perfect forecast** of traffic,
   weather and carbon. Only the default point is re-run with real forecasts (RESULTS.md,
   Forecasts), so the grid's ranges are perfect-forecast ranges.
-- **No headroom for forecast error.** The rolling planner keeps latency headroom only for the
-  forecast busiest step. When traffic forecasts miss a peak, it runs at caps too low for the
-  traffic and some interactive tokens miss the latency target; with real forecasts some policies
-  therefore save *more* energy than with a perfect one. A safety margin is an open question
-  (decisions.md).
+- **Headroom for forecast error is a blunt, in-sample margin.** The traffic forecasts miss
+  peaks, so with real forecasts the planner keeps headroom for the forecast busiest step plus a
+  fixed margin (D63). Without one, LightGBM keeps nearly all of the saving but some interactive
+  tokens miss the latency target; the margin that brings misses to 0.00% costs a large part of
+  the saving (RESULTS.md, Forecasts). It was chosen on the same week it is evaluated on, and one
+  multiplier for every hour is crude: a forecast of the peak's uncertainty (quantiles) could keep
+  more of the saving.
 - **Traffic history is short.** LightGBM is trained on about seven weeks of one trace, cut
   into weeks with the analysis week's labels (synthetic, D42). The forecast is the same at every
   site. A production system would have months of its own traffic.
