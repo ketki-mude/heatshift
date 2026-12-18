@@ -38,6 +38,22 @@ def share(v: float) -> str:
     return f"{100 * v:.0f}%"
 
 
+WATER_RATE = "water_l_per_b_total"  # litres per billion tokens (prompt + output) in the week
+
+
+def water_change(r: pd.Series, base: float | None = None) -> str:
+    """Water change with the absolute rate beside it, so a small baseline is visible.
+
+    `-21.1% (53.7)` when the baseline rate is shown elsewhere in the table, else
+    `-21.1% (68.0 → 53.7)`; `n/a (0)` when the baseline uses no water (dry cooler)."""
+    rate = f"{r[WATER_RATE]:.1f}"
+    if base is not None and base == 0:
+        return f"n/a ({rate})"
+    if base is not None:
+        return f"{pct(r['water_l_vs_baseline_pct'])} ({base:.1f} → {rate})"
+    return f"{pct(r['water_l_vs_baseline_pct'])} ({rate})"
+
+
 @dataclass
 class Facts:
     info: dict
@@ -202,7 +218,7 @@ def default_table(f: Facts, site: str) -> list[str]:
         if p == "baseline":
             vals = {
                 "Facility energy": f"{r['facility_kwh']:,.0f} kWh",
-                "Water": f"{r['water_l']:,.0f} L",
+                "Water": f"{r['water_l']:,.0f} L ({r[WATER_RATE]:.1f})",
                 "Bill": f"${r['bill_usd']:,.0f}",
                 "Carbon (low / high bound)": (
                     f"{r['carbon_low_kg']:,.0f} / {r['carbon_high_kg']:,.0f} kg"
@@ -212,7 +228,7 @@ def default_table(f: Facts, site: str) -> list[str]:
         else:
             vals = {
                 "Facility energy": pct(r["facility_kwh_vs_baseline_pct"]),
-                "Water": pct(r["water_l_vs_baseline_pct"]),
+                "Water": water_change(r),
                 "Bill": pct(r["bill_usd_vs_baseline_pct"]),
                 "Carbon (low / high bound)": (
                     f"{pct(r['carbon_low_kg_vs_baseline_pct'])} / "
@@ -256,6 +272,114 @@ def service(f: Facts) -> dict:
     }
 
 
+def overloaded_runs(f: Facts) -> pd.DataFrame:
+    """Runs in which the baseline misses more than OVERLOAD_MISS_PCT: one row per run with its
+    setting, how far the busiest steps exceed the latency headroom at full power, and the miss
+    share of every policy."""
+    s = f.summary
+    base = s[s["policy"] == "baseline"].set_index("run_id")
+    ids = base.index[base["interactive_miss_pct"] > OVERLOAD_MISS_PCT]
+    miss = s[s["run_id"].isin(ids)].pivot_table(
+        index="run_id", columns="policy", values="interactive_miss_pct"
+    )
+    cols = [
+        "run_label",
+        "site_id",
+        "load_basis",
+        "load",
+        "batch_share",
+        "full_power_utilisation_pct",
+        "peak_step_headroom_pct",
+        "steps_over_headroom_pct",
+    ]
+    out = base.loc[ids, [c for c in cols if c in base.columns]].join(miss)
+    return out.reset_index()
+
+
+def _load_text(basis: str, load: float) -> str:
+    return (
+        f"average utilisation {load:.0%} at full power"
+        if basis == "average"
+        else f"busiest 5 minutes at {load:.0%} of the headroom"
+    )
+
+
+def overload_lines(f: Facts) -> list[str]:
+    o = overloaded_runs(f)
+    if not len(o):
+        return []
+    rows = []
+    for _, r in o.iterrows():
+        rows.append(
+            {
+                "Run": r["run_label"],
+                "Site": f.site_names[r["site_id"]],
+                "Load": _load_text(r["load_basis"], r["load"]),
+                "Flexible share": f"{r['batch_share']:.0%}",
+                "Busiest 5 min at full power": f"{r['peak_step_headroom_pct']:.0f}% of headroom"
+                if "peak_step_headroom_pct" in r
+                else "n/a",
+                "5-min steps over the headroom": f"{r['steps_over_headroom_pct']:.2f}%"
+                if "steps_over_headroom_pct" in r
+                else "n/a",
+                "Latency misses: "
+                + " / ".join(POLICY_NAMES[p] for p in ("baseline", *CHANGE_POLICIES)): " / ".join(
+                    f"{r[p]:.2f}%" for p in ("baseline", *CHANGE_POLICIES)
+                ),
+            }
+        )
+    L = [
+        "### Overloaded runs",
+        "",
+        *_fmt_table(pd.DataFrame(rows)),
+        "",
+    ]
+    if "peak_step_headroom_pct" in o.columns:
+        avg = o[o["load_basis"] == "average"]
+        peak = f.grid[f.grid["policy"] == "baseline"]
+        peak_max = peak["peak_step_headroom_pct"].max() if len(peak) else float("nan")
+        why = []
+        if len(avg):
+            why.append(
+                f"{'These are' if len(avg) == len(o) else 'Of these,'} the {len(avg)} runs"
+                " that size the load by the brief's original definition, average GPU"
+                " utilisation at full power (D14), instead of the busiest 5 minutes (D43)."
+            )
+        why.append(
+            "The traffic trace is bursty, so at that load the busiest 5 minutes need"
+            f" {_span_pct(o['peak_step_headroom_pct'], 0)} of the latency headroom even at full"
+            f" power, and {_span_pct(o['steps_over_headroom_pct'], 2)} of the week's 5-minute"
+            " steps need more than all of it. Interactive work cannot wait and full power is"
+            " the fastest setting, so no policy can serve those steps on time: every policy"
+            " misses, the baseline included"
+            + (
+                f" (the policies differ from the baseline by at most {gap:.2f} points)."
+                if (gap := _overload_gap(o)) >= ZERO_POINTS
+                else "."
+            )
+        )
+        if np.isfinite(peak_max):
+            why.append(
+                f"In every standard-grid run the busiest 5 minutes need at most {peak_max:.0f}%"
+                " of the headroom, so none is overloaded."
+            )
+        L += [" ".join(why), ""]
+    return L
+
+
+ZERO_POINTS = 0.005  # differences below this print as 0.00
+
+
+def _overload_gap(o: pd.DataFrame) -> float:
+    """Largest gap, in percentage points, between any policy's misses and the baseline's."""
+    return float(max((o[p] - o["baseline"]).abs().max() for p in CHANGE_POLICIES))
+
+
+def _span_pct(values: pd.Series, digits: int) -> str:
+    lo, hi = f"{values.min():.{digits}f}%", f"{values.max():.{digits}f}%"
+    return lo if lo == hi else f"{lo}-{hi}"
+
+
 def service_lines(f: Facts) -> list[str]:
     v = service(f)
     late = v["ok_late"]
@@ -276,7 +400,8 @@ def service_lines(f: Facts) -> list[str]:
         lines.append(
             f"- In {v['n_over']} runs ({'; '.join(v['over_labels'])}) the fleet is overloaded by"
             f" design: even the baseline misses the latency target for {rng} of interactive"
-            " tokens. That is why load is sized from the busiest step (D43)."
+            " tokens (Overloaded runs, below). That is why load is sized from the busiest step"
+            " (D43)."
         )
     by_p = v["extra_miss_by_policy"]
     lines.append(
@@ -323,18 +448,18 @@ def carbon_lines(f: Facts) -> list[str]:
 
 def sensitivity_table(f: Facts) -> list[str]:
     col = "facility_kwh_vs_baseline_pct"
-    t = f.sensitivity.pivot_table(index="run_label", columns="site_id", values=col)
-    w = f.sensitivity.pivot_table(
-        index="run_label", columns="site_id", values="water_l_vs_baseline_pct"
-    )
+    base = f.summary[f.summary["policy"] == "baseline"].set_index("run_id")[WATER_RATE]
     order = list(dict.fromkeys(f.sensitivity["run_label"]))
     rows = []
     for lab in order:
         row = {"Run": lab}
         for s in f.sites:
-            e = t.loc[lab, s] if s in t.columns and lab in t.index else np.nan
-            ww = w.loc[lab, s] if s in w.columns and lab in w.index else np.nan
-            row[f.site_names[s]] = "-" if np.isnan(e) else f"{pct(e)} / {pct(ww)}"
+            r = f.sensitivity[(f.sensitivity["run_label"] == lab) & (f.sensitivity["site_id"] == s)]
+            if not len(r):
+                row[f.site_names[s]] = "-"
+                continue
+            r = r.iloc[0]
+            row[f.site_names[s]] = f"{pct(r[col])} / {water_change(r, base[r['run_id']])}"
         rows.append(row)
     return _fmt_table(pd.DataFrame(rows))
 
@@ -342,7 +467,8 @@ def sensitivity_table(f: Facts) -> list[str]:
 def grid_table(f: Facts) -> list[str]:
     d = f.info["default"]
     g = f.grid[(f.grid["policy"] == "joint") & (f.grid["profile_id"] == d["profile"])]
-    b_util = f.grid[f.grid["policy"] == "baseline"].set_index("run_id")["utilisation_pct"]
+    base = f.grid[f.grid["policy"] == "baseline"].set_index("run_id")
+    b_util, b_water = base["utilisation_pct"], base[WATER_RATE]
     rows = []
     for s in f.sites:
         for (load, b), r in g[g["site_id"] == s].groupby(["load", "batch_share"]):
@@ -354,7 +480,7 @@ def grid_table(f: Facts) -> list[str]:
                     "Flexible share": f"{b:.0%}",
                     "Mean utilisation (baseline)": f"{b_util[rr['run_id']]:.0f}%",
                     "Facility energy": pct(rr["facility_kwh_vs_baseline_pct"]),
-                    "Water": pct(rr["water_l_vs_baseline_pct"]),
+                    "Water": water_change(rr, b_water[rr["run_id"]]),
                     "Bill": pct(rr["bill_usd_vs_baseline_pct"]),
                     "Carbon (high)": pct(rr["carbon_high_kg_vs_baseline_pct"]),
                 }
@@ -450,9 +576,10 @@ def results_md(f: Facts, forecast_md: list[str] | None = None) -> str:
     for s in f.sites:
         L += [f"### {f.site_names[s]}", "", *default_table(f, s), ""]
     L += [
-        "Baseline row: totals for the week. Other rows: change against the baseline. Carbon is"
-        " a range (low / high bound of the grid's carbon intensity, D34); claims use the less"
-        " favourable end.",
+        "Baseline row: totals for the week. Other rows: change against the baseline. Water in"
+        " brackets: litres per billion tokens served (prompt + output), so a percentage of a"
+        " small baseline can be read against the absolute amount. Carbon is a range (low / high"
+        " bound of the grid's carbon intensity, D34); claims use the less favourable end.",
         "",
         "## How much of the saving rests on the placeholder curves",
         "",
@@ -481,13 +608,19 @@ def results_md(f: Facts, forecast_md: list[str] | None = None) -> str:
         "",
         *service_lines(f),
         "",
+        *overload_lines(f),
         "## Across the grid (HeatShift, default profile)",
         "",
         *grid_table(f),
         "",
+        "Change against the baseline of the same run. Water in brackets: litres per billion"
+        " tokens (prompt + output), baseline → HeatShift.",
+        "",
         "## Sensitivity runs (HeatShift, default point)",
         "",
-        "Facility energy / water against the baseline of the same run.",
+        "Facility energy / water against the baseline of the same run. Water in brackets:"
+        " litres per billion tokens (prompt + output), baseline → HeatShift; n/a where the"
+        " baseline uses no water (dry cooler).",
         "",
         *sensitivity_table(f),
         "",
@@ -577,7 +710,10 @@ def readme_block(f: Facts, extra: list[str] | None = None) -> str:
             {
                 "Site": f.site_names[s],
                 "Energy": pct(f.at(s, "joint", col)),
-                "Water": pct(f.at(s, "joint", "water_l_vs_baseline_pct")),
+                "Water (litres per billion tokens)": (
+                    f"{pct(f.at(s, 'joint', 'water_l_vs_baseline_pct'))}"
+                    f" ({f.at(s, 'baseline', WATER_RATE):.0f} → {f.at(s, 'joint', WATER_RATE):.0f})"
+                ),
                 "Bill": pct(f.at(s, "joint", "bill_usd_vs_baseline_pct")),
                 "Carbon (range)": (
                     f"{pct(f.at(s, 'joint', 'carbon_low_kg_vs_baseline_pct'))} to"
@@ -635,10 +771,13 @@ def build(results_dir: Path, repo_root: Path = REPO_ROOT) -> None:
     f = load(results_dir, hourly)
     write_figures(f, hourly, results_dir / FIG_DIR)
     ff = forecast_report.load(results_dir, f.site_names)
+    margin_fig = None
     if ff is not None:
         forecast_report.write_figure(ff, results_dir / FIG_DIR / "forecast_modes.png")
+        if forecast_report.write_margin_figure(ff, results_dir / FIG_DIR / "peak_margin.png"):
+            margin_fig = f"results/{FIG_DIR}/peak_margin.png"
     forecast_md = forecast_report.section(
-        ff, f"results/{FIG_DIR}/forecast_modes.png", config.load("forecast")
+        ff, f"results/{FIG_DIR}/forecast_modes.png", config.load("forecast"), margin_fig
     )
     (repo_root / "RESULTS.md").write_text(results_md(f, forecast_md))
     readme = repo_root / "README.md"

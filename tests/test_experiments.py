@@ -183,7 +183,11 @@ def test_readme_table_matches_the_data(facts):
         )
         cells = [c.strip() for c in row.strip("|").split("|")]
         assert cells[1] == report.pct(facts.at(s, "joint", "facility_kwh_vs_baseline_pct"))
-        assert cells[2] == report.pct(facts.at(s, "joint", "water_l_vs_baseline_pct"))
+        assert cells[2] == (
+            f"{report.pct(facts.at(s, 'joint', 'water_l_vs_baseline_pct'))}"
+            f" ({facts.at(s, 'baseline', report.WATER_RATE):.0f} →"
+            f" {facts.at(s, 'joint', report.WATER_RATE):.0f})"
+        )
         assert cells[3] == report.pct(facts.at(s, "joint", "bill_usd_vs_baseline_pct"))
 
 
@@ -213,6 +217,24 @@ def test_build_writes_every_output(tmp_path):
     assert {"savings_default.png", "exponent_sweep.png", "carbon_price.png"} <= pngs
 
 
+def test_water_change_shows_the_absolute_rate():
+    r = pd.Series({"water_l_vs_baseline_pct": -21.06, report.WATER_RATE: 53.71})
+    assert report.water_change(r) == "-21.1% (53.7)"
+    assert report.water_change(r, 68.04) == "-21.1% (68.0 → 53.7)"
+    dry = pd.Series({"water_l_vs_baseline_pct": np.nan, report.WATER_RATE: 0.0})
+    assert report.water_change(dry, 0.0) == "n/a (0.0)"
+
+
+@needs_results
+def test_overloaded_runs_are_those_where_the_baseline_misses(facts):
+    o = report.overloaded_runs(facts)
+    s = facts.summary
+    base = s[s["policy"] == "baseline"].set_index("run_id")["interactive_miss_pct"]
+    assert set(o["run_id"]) == set(base.index[base > report.OVERLOAD_MISS_PCT])
+    for p in POLICIES:
+        assert p in o.columns and o[p].notna().all()
+
+
 # ------------------------------------------------------------------ committed results
 
 
@@ -226,6 +248,14 @@ def summary():
 def test_every_run_has_every_policy_once(summary):
     counts = summary.groupby("run_id")["policy"].apply(sorted)
     assert all(c == sorted(POLICIES) for c in counts)
+
+
+def test_headroom_columns_agree_with_the_load(summary):
+    base = summary[summary["policy"] == "baseline"]
+    over = base["steps_over_headroom_pct"] > 0
+    assert (over == (base["peak_step_headroom_pct"] > 100 + 1e-6)).all()
+    peak = base[base["load_basis"] == "peak"]
+    assert np.allclose(peak["peak_step_headroom_pct"], 100 * peak["load"])
 
 
 def test_energy_balance_in_results(summary):
@@ -296,3 +326,38 @@ def test_every_forecast_run_compares_with_the_same_baseline(ffacts):
 def test_forecast_results_balance_energy(ffacts):
     s = ffacts.summary
     assert np.allclose(s["facility_kwh"], s["it_kwh"] + s["cooling_kwh"] + s["distribution_kwh"])
+
+
+def test_margin_choice_is_the_smallest_margin_without_misses():
+    worst = pd.DataFrame(
+        {
+            "mode": ["rolling_lightgbm"] * 4 + ["rolling_seasonal_naive"] * 2,
+            "peak_margin": [0.0, 0.5, 1.0, 2.0, 0.0, 1.0],
+            "miss": [0.3, 0.006, 0.004, 0.0, 0.2, 0.1],
+        }
+    )
+    assert forecast_report.margin_choice(worst, "rolling_lightgbm") == 1.0
+    assert forecast_report.margin_choice(worst, "rolling_seasonal_naive") is None
+
+
+def test_peak_margin_sweep_repeats_the_main_run_at_the_default(ffacts):
+    if ffacts.margin is None:
+        pytest.skip("no peak-margin sweep")
+    used = forecast_report.used_margin(ffacts)
+    s, m = ffacts.summary, ffacts.margin
+    main = s[(s["mode"] == "rolling_lightgbm") & (s["carbon_price_usd_per_t"] == 0)]
+    again = m[(m["mode"] == "rolling_lightgbm") & np.isclose(m["peak_margin"], used)]
+    if not len(again):
+        pytest.skip("the default margin is not in the sweep")
+    cols = ["facility_kwh", "water_l", "interactive_miss_pct", "batch_late_pct"]
+    a = main.set_index(["site_id", "policy"])[cols].sort_index()
+    b = again.set_index(["site_id", "policy"])[cols].sort_index()
+    assert np.allclose(a.to_numpy(), b.to_numpy())
+
+
+def test_peak_margin_runs_balance_energy_and_have_every_policy(ffacts):
+    if ffacts.margin is None:
+        pytest.skip("no peak-margin sweep")
+    m = ffacts.margin
+    assert np.allclose(m["facility_kwh"], m["it_kwh"] + m["cooling_kwh"] + m["distribution_kwh"])
+    assert (m.groupby("run_id")["policy"].apply(sorted).map(lambda p: p == sorted(POLICIES))).all()

@@ -1,7 +1,7 @@
 """The Forecasts section of RESULTS.md and its README line (Phase 5), from results/forecast_*.
 
-Every number and data-dependent sentence is computed here from forecast_summary.parquet and
-forecast_accuracy.parquet.
+Every number and data-dependent sentence is computed here from forecast_summary.parquet,
+forecast_accuracy.parquet and forecast_margin.parquet (the peak-margin sweep, D63).
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ from heatshift.experiments.common import (
 from heatshift.forecasting import site as site_fc
 
 REAL_MODES = ("rolling_lightgbm", "rolling_seasonal_naive")
+PLANNED = ("joint", "cap_only", "shift_only", "stacked")  # every policy that follows a plan
+ZERO_PCT = 0.005  # a share below this prints as 0.00%: "zero to two decimals"
 
 
 @dataclass
@@ -28,6 +30,7 @@ class ForecastFacts:
     summary: pd.DataFrame
     accuracy: pd.DataFrame
     site_names: dict[str, str]
+    margin: pd.DataFrame | None = None  # the peak-margin sweep (D63)
 
     @property
     def sites(self) -> list[str]:
@@ -42,7 +45,9 @@ def load(results_dir: Path, site_names: dict[str, str]) -> ForecastFacts | None:
     s, a = results_dir / "forecast_summary.parquet", results_dir / "forecast_accuracy.parquet"
     if not (s.exists() and a.exists()):
         return None
-    return ForecastFacts(pd.read_parquet(s), pd.read_parquet(a), site_names)
+    m = results_dir / "forecast_margin.parquet"
+    margin = pd.read_parquet(m) if m.exists() else None
+    return ForecastFacts(pd.read_parquet(s), pd.read_parquet(a), site_names, margin)
 
 
 def _pct(v: float) -> str:
@@ -234,6 +239,172 @@ def accuracy_lines(ff: ForecastFacts, fc_cfg: dict) -> list[str]:
     return L
 
 
+def used_margin(ff: ForecastFacts) -> float | None:
+    """The peak margin the real-forecast runs of the main table used (D63)."""
+    s = ff.summary
+    if "peak_margin" not in s.columns:
+        return None
+    v = s.loc[s["mode"].isin(REAL_MODES), "peak_margin"].dropna().unique()
+    return float(v.max()) if len(v) else None
+
+
+def margin_worst(ff: ForecastFacts) -> pd.DataFrame:
+    """Per mode and margin: HeatShift's facility-energy change (range over sites), the share of
+    the perfect-forecast saving it keeps (range), and the largest latency-miss share of HeatShift
+    and of any planned policy at any site."""
+    m = ff.margin
+    if m is None or not len(m):
+        return pd.DataFrame()
+    s = ff.summary
+    perfect = s[
+        (s["mode"] == "perfect") & (s["policy"] == "joint") & (s["carbon_price_usd_per_t"] == 0)
+    ].set_index("site_id")["facility_kwh_vs_baseline_pct"]
+    rows = []
+    for (mode, pm), g in m.groupby(["mode", "peak_margin"]):
+        j = g[g["policy"] == "joint"]
+        change = j["facility_kwh_vs_baseline_pct"]
+        kept = change.to_numpy() / j["site_id"].map(perfect).to_numpy()
+        planned = g[g["policy"].isin(PLANNED)]
+        rows.append(
+            {
+                "mode": mode,
+                "peak_margin": float(pm),
+                "change": float(change.max()),  # least favourable site: the smallest saving
+                "change_min": float(change.min()),
+                "kept_min": float(np.nanmin(kept)),
+                "kept_max": float(np.nanmax(kept)),
+                "joint_miss": float(j["interactive_miss_pct"].max()),
+                "miss": float(planned["interactive_miss_pct"].max()),
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["mode", "peak_margin"], ignore_index=True)
+
+
+def margin_choice(worst: pd.DataFrame, mode: str) -> float | None:
+    """The smallest margin in the sweep at which no planned policy at any site misses the
+    latency target for 0.005% or more of interactive tokens (0.00% to two decimals)."""
+    w = worst[(worst["mode"] == mode) & (worst["miss"] < ZERO_PCT)]
+    return float(w["peak_margin"].min()) if len(w) else None
+
+
+def _margin_pct(pm: float) -> str:
+    return "0%" if pm == 0 else f"+{100 * pm:g}%"
+
+
+def margin_table(ff: ForecastFacts) -> list[str]:
+    worst = margin_worst(ff)
+    used = used_margin(ff)
+    modes = [m for m in REAL_MODES if m in set(worst["mode"])]
+    rows = []
+    for pm in sorted(worst["peak_margin"].unique()):
+        label = _margin_pct(pm)
+        row = {"Extra headroom": f"**{label}** (default)" if used == pm else label}
+        for mode in modes:
+            r = worst[(worst["mode"] == mode) & (worst["peak_margin"] == pm)]
+            name = MODE_NAMES[mode].removeprefix("Real forecasts, ").removesuffix(" traffic")
+            name = name[0].upper() + name[1:]
+            if not len(r):
+                row |= {f"{name}: energy": "-", f"{name}: kept": "-", f"{name}: misses": "-"}
+                continue
+            r = r.iloc[0]
+            row |= {
+                f"{name}: energy": _span([r["change_min"], r["change"]], _pct),
+                f"{name}: kept": _span([r["kept_min"], r["kept_max"]], _share),
+                f"{name}: misses": f"{r['joint_miss']:.2f}% / {r['miss']:.2f}%",
+            }
+        rows.append(row)
+    return _table(pd.DataFrame(rows))
+
+
+def margin_lines(ff: ForecastFacts) -> list[str]:
+    worst = margin_worst(ff)
+    if not len(worst):
+        return ["Not run yet (`make forecast`)."]
+    used = used_margin(ff)
+    a = ff.accuracy
+    peak = a[
+        (a["kind"] == "traffic")
+        & (a["metric"] == "wape")
+        & (a["series"] == "int_peak")
+        & (a["lead"] == "0-23 h")
+    ]
+    peak = peak[peak["site_id"] == peak["site_id"].iloc[0]] if len(peak) else peak
+    wape = {
+        r["model"]: f"{100 * r['value']:.0f}%" for _, r in peak.iterrows()
+    }  # same trace at every site
+    L = [
+        "With real forecasts the planner keeps latency headroom for (1 + margin) x the forecast"
+        " busiest 5 minutes of each hour: a safety margin for traffic forecasts that miss peaks"
+        " (D63). The perfect-forecast modes use no margin. Each margin below is a full week of"
+        " hourly re-planning at every site (default point, carbon price $0)."
+        + (
+            f" The busiest 5 minutes is the hardest series to forecast: WAPE"
+            f" {wape.get('lightgbm', 'n/a')} with LightGBM and"
+            f" {wape.get('seasonal_naive', 'n/a')} with the seasonal naive, 0-23 h ahead"
+            " (Forecast accuracy, below)."
+            if wape
+            else ""
+        ),
+        "",
+    ]
+    for mode in REAL_MODES:
+        w = worst[worst["mode"] == mode]
+        if not len(w):
+            continue
+        r0 = w.iloc[0]
+        choice = margin_choice(worst, mode)
+        model = MODE_NAMES[mode].removeprefix("Real forecasts, ")
+        head = (
+            f"- **{model[0].upper() + model[1:]}:** with no margin, up to {r0['miss']:.2f}% of"
+            " interactive tokens miss the latency target (worst planned policy and site)."
+        )
+        if choice is None:
+            best = w.loc[w["miss"].idxmin()]
+            L.append(
+                head + f" No margin in the sweep brings that to 0.00%; the lowest is"
+                f" {best['miss']:.2f}% at {_margin_pct(best['peak_margin'])}."
+            )
+            continue
+        rc = w[w["peak_margin"] == choice].iloc[0]
+        L.append(
+            head + f" It first reaches 0.00% (every planned policy at every site, to two"
+            f" decimals) at {_margin_pct(choice)} extra headroom, where HeatShift's facility-energy"
+            f" change is {_span([rc['change_min'], rc['change']], _pct)} instead of"
+            f" {_span([r0['change_min'], r0['change']], _pct)}: it keeps"
+            f" {_span([rc['kept_min'], rc['kept_max']], _share)} of the perfect-forecast saving"
+            f" instead of {_span([r0['kept_min'], r0['kept_max']], _share)}."
+        )
+    choice = margin_choice(worst, "rolling_lightgbm")
+    if used is not None and choice is not None and np.isclose(used, choice):
+        L.append(
+            f"- **Default:** {_margin_pct(used)} (`peak_margin` in config/forecast.toml), the"
+            " smallest margin in the sweep that brings misses to 0.00% with the LightGBM traffic"
+            " forecast. Every real-forecast result in this section uses it."
+        )
+    elif used is not None:
+        L.append(
+            f"- **Default:** the real-forecast results in this section use {_margin_pct(used)},"
+            " which is not the smallest margin that brings LightGBM's misses to 0.00%"
+            + (f" ({_margin_pct(choice)})." if choice is not None else " (none in the sweep).")
+        )
+    L += [
+        "- The margin is chosen on the same week it is evaluated on (in-sample) and from the"
+        " margins in the table, so zero misses on another week are not guaranteed.",
+        "",
+    ]
+    return L
+
+
+def write_margin_figure(ff: ForecastFacts, out: Path) -> Path | None:
+    worst = margin_worst(ff)
+    if not len(worst):
+        return None
+    rows = ff.margin[ff.margin["policy"] == "joint"]
+    return figures.peak_margin_sweep(
+        worst, MODE_NAMES, used_margin(ff), common.stamp_text(rows), out
+    )
+
+
 def write_figure(ff: ForecastFacts, out: Path) -> Path:
     k = ff.kept()
     rows = ff.summary[ff.summary["policy"] == "joint"]
@@ -242,9 +413,12 @@ def write_figure(ff: ForecastFacts, out: Path) -> Path:
     )
 
 
-def section(ff: ForecastFacts | None, fig_rel: str, fc_cfg: dict) -> list[str]:
+def section(
+    ff: ForecastFacts | None, fig_rel: str, fc_cfg: dict, margin_fig_rel: str | None = None
+) -> list[str]:
     if ff is None:
         return ["Not run yet (`make forecast`)."]
+    used = used_margin(ff)
     carbon = sorted(ff.summary["carbon_price_usd_per_t"].unique())
     window = int(fc_cfg["rolling"]["window_hours"])
     hist = fc_cfg["traffic"]["history_start"]
@@ -254,7 +428,13 @@ def section(ff: ForecastFacts | None, fig_rel: str, fc_cfg: dict) -> list[str]:
         " archived day-ahead weather forecasts (Open-Meteo Previous Runs, ECMWF IFS), the same"
         " hour of the latest observed day for grid carbon, the tariff for prices, and a traffic"
         f" forecast (LightGBM trained on the trace from {hist} up to the analysis week, or the"
-        " same hour one week earlier). The baseline needs no forecast. Default point, as above.",
+        " same hour one week earlier). The baseline needs no forecast. Default point, as above."
+        + (
+            f" With real forecasts the planner keeps {_margin_pct(used)} extra latency headroom"
+            " for the forecast busiest 5 minutes (safety margin, D63; chosen below)."
+            if used
+            else ""
+        ),
         "",
         *headline(ff),
         "",
@@ -274,6 +454,20 @@ def section(ff: ForecastFacts | None, fig_rel: str, fc_cfg: dict) -> list[str]:
         *policy_table(ff),
         "",
     ]
+    if ff.margin is not None:
+        L += [
+            "### Safety margin for traffic peaks (D63)",
+            "",
+            *margin_lines(ff),
+            *([f"![Safety margin]({margin_fig_rel})", ""] if margin_fig_rel else []),
+            *margin_table(ff),
+            "",
+            "Energy: HeatShift's facility energy against the baseline (range over sites). Kept:"
+            " share of HeatShift's perfect-forecast saving (one plan for the week). Misses:"
+            " interactive tokens above the latency headroom, HeatShift / worst planned policy,"
+            " worst site.",
+            "",
+        ]
     for cp in carbon:
         if cp == 0:
             continue
@@ -301,11 +495,20 @@ def readme_line(ff: ForecastFacts | None) -> list[str]:
     if not len(m):
         return []
     miss = m["interactive_miss_pct"].max()
+    used = used_margin(ff)
     text = (
         "- **Real forecasts.** Re-planned every hour with real day-ahead weather forecasts and a"
-        f" machine-learned traffic forecast, HeatShift keeps {_span(m['kept'], _share)} of the"
-        " energy saving"
+        " machine-learned traffic forecast"
+        + (
+            f", and with {_margin_pct(used)} spare capacity kept for traffic peaks the forecast"
+            " misses,"
+            if used
+            else ","
+        )
+        + f" HeatShift keeps {_span(m['kept'], _share)} of the energy saving"
     )
-    if miss > 0.005:
+    if miss >= ZERO_PCT:
         text += f", but {miss:.2f}% of urgent work then misses its response-time target"
+    else:
+        text += " and no urgent work misses its response-time target (to two decimals)"
     return [text + "."]

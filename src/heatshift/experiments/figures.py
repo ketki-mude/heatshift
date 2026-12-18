@@ -348,3 +348,81 @@ def forecast_modes(
         stamp,
         path,
     )
+
+
+def peak_margin_sweep(
+    worst: pd.DataFrame,
+    mode_names: dict[str, str],
+    chosen: float | None,
+    stamp: str,
+    path: Path,
+) -> Path:
+    """Saving and latency misses against the planner's safety margin for traffic peaks (D63).
+
+    `worst` holds, per mode and margin, HeatShift's facility-energy change at the least
+    favourable site (`change`) and the largest miss share of any planned policy and site
+    (`miss`). Two panels share the margin axis, so no chart has two y-scales.
+    """
+    styles = {
+        "rolling_lightgbm": {"linestyle": "-", "marker": "o"},
+        "rolling_seasonal_naive": {"linestyle": "--", "marker": "s"},
+    }
+    modes = [m for m in styles if m in set(worst["mode"])]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.9), sharex=True)
+    fig.subplots_adjust(left=0.08, right=0.97, top=0.76, bottom=0.21, wspace=0.28)
+    panels = (
+        ("change", "HeatShift facility energy vs baseline", lambda v, _: f"{v:g}%"),
+        ("miss", "Interactive tokens missing the target", lambda v, _: f"{v:.2f}%"),
+    )
+    for ax, (col, ylabel, fmt) in zip(axes, panels, strict=True):
+        for m in modes:
+            d = worst[worst["mode"] == m].sort_values("peak_margin")
+            ax.plot(
+                100 * d["peak_margin"],
+                d[col],
+                color=POLICY_COLOURS["joint"],
+                linewidth=1.8,
+                markersize=5,
+                markeredgecolor="white",
+                markeredgewidth=1.0,
+                **styles[m],
+            )
+            if ax is axes[0]:  # label where the two lines are far apart
+                at = d[d["peak_margin"] >= d["peak_margin"].max() / 6].iloc[0]
+                below = m == "rolling_lightgbm"
+                name = mode_names[m].removeprefix("Real forecasts, ")
+                ax.annotate(
+                    name[0].upper() + name[1:],
+                    (100 * at["peak_margin"], at[col]),
+                    xytext=(6, -10 if below else 10),
+                    textcoords="offset points",
+                    va="top" if below else "bottom",
+                    fontsize=7.5,
+                )
+        if chosen is not None:
+            ax.axvline(100 * chosen, color=INK2, linewidth=0.8, linestyle=":")
+            ax.annotate(
+                f"default +{100 * chosen:g}%",
+                (100 * chosen, 1.0),
+                xycoords=("data", "axes fraction"),
+                xytext=(4, -2),
+                textcoords="offset points",
+                va="top",
+                fontsize=7.5,
+                color=INK2,
+            )
+        ax.axhline(0, color=AXIS, linewidth=0.8)
+        ax.set_ylabel(ylabel)
+        ax.yaxis.set_major_formatter(fmt)
+        ax.xaxis.set_major_formatter(lambda v, _: f"+{v:g}%" if v > 0 else "0%")
+        ax.set_xlabel("Extra headroom for the forecast busiest 5 minutes")
+    axes[0].set_title("Energy saving (least favourable site)")
+    axes[1].set_title("Latency misses (worst planned policy and site)")
+    return _finish(
+        fig,
+        "Safety margin for traffic peaks: saving against latency misses",
+        "Real forecasts, re-planned hourly; default point, carbon price $0. Solid: LightGBM"
+        " traffic forecast; dashed: seasonal naive.",
+        stamp,
+        path,
+    )
