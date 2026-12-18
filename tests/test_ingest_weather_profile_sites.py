@@ -122,3 +122,22 @@ def test_config_files_are_complete():
     for s in site_list:
         for section in ("tariff", "carbon", "water", "aqueduct"):
             assert s[section].get("citation"), f"{s['site_id']}.{section} needs a citation"
+        if "water_stress_override" in s:
+            o = s["water_stress_override"]
+            assert o.get("citation") and o.get("url") and o.get("note")
+
+
+def test_water_stress_uses_documented_override_else_subbasin():
+    basin = {"aqueduct": {"bws_score": 0.0, "bws_label": "Low (<10%)"}}
+    assert sites.water_stress(basin) == (0.0, "Low (<10%)", "wri_aqueduct_4_0")
+    override = {**basin, "water_stress_override": {"score": 5.0, "label": "X", "source": "o"}}
+    assert sites.water_stress(override) == (5.0, "X", "o")
+
+
+def test_build_sites_records_override_source(offline_ctx):
+    df = sites.build_sites(offline_ctx, config.load_sites()).set_index("site_id")
+    listed = {r.source for r in offline_ctx.sources}
+    assert set(df["water_stress_basis"]) <= listed
+    # the sub-basin values stay available for the sensitivity run
+    assert df.loc["singapore", "aqueduct_bws_score"] == 0.0
+    assert df.loc["singapore", "water_stress_basis"] != "wri_aqueduct_4_0"

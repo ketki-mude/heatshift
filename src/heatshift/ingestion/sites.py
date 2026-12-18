@@ -2,6 +2,10 @@
 
 Every value comes from config/sites.toml, where each one carries its citation. Water prices are
 converted to USD per cubic metre here, using exact unit definitions.
+
+Water stress: `water_stress_score` (0-5) is the value the model uses. It is the WRI Aqueduct 4.0
+sub-basin score unless the site has a documented `water_stress_override` (Singapore, decision
+D33). The sub-basin values are always kept in the `aqueduct_*` columns for sensitivity runs.
 """
 
 from __future__ import annotations
@@ -29,10 +33,20 @@ def water_price_usd_per_m3(water: dict) -> float:
     raise ValueError(f"unknown water price unit {unit!r}")
 
 
+def water_stress(site: dict) -> tuple[float, str, str]:
+    """(score used by the model, its label, its basis: the source id it comes from)."""
+    override = site.get("water_stress_override")
+    if override:
+        return float(override["score"]), override["label"], override["source"]
+    aq = site["aqueduct"]
+    return float(aq["bws_score"]), aq["bws_label"], "wri_aqueduct_4_0"
+
+
 def build_sites(ctx: Context, sites: list[dict]) -> pd.DataFrame:
     rows = []
     for s in sites:
         water, aq = s["water"], s["aqueduct"]
+        stress_score, stress_label, stress_basis = water_stress(s)
         rows.append(
             {
                 "site_id": s["site_id"],
@@ -47,6 +61,9 @@ def build_sites(ctx: Context, sites: list[dict]) -> pd.DataFrame:
                 "tariff_id": s["tariff"].get("urdb_label") or s["tariff"].get("tariff_id"),
                 "water_price_usd_per_m3": water_price_usd_per_m3(water),
                 "water_price_source": water["source"],
+                "water_stress_score": stress_score,
+                "water_stress_label": stress_label,
+                "water_stress_basis": stress_basis,
                 "aqueduct_string_id": aq["string_id"],
                 "aqueduct_bws_raw": float(aq["bws_raw"]),
                 "aqueduct_bws_score": float(aq["bws_score"]),
@@ -67,6 +84,19 @@ def build_sites(ctx: Context, sites: list[dict]) -> pd.DataFrame:
                 note=water.get("note", ""),
             )
         )
+        if override := s.get("water_stress_override"):
+            ctx.add_source(
+                SourceRecord(
+                    dataset="sites",
+                    source=override["source"],
+                    title=override["title"],
+                    url=override["url"],
+                    licence=override["licence"],
+                    citation=override["citation"],
+                    note=f"Water stress override for {s['site_id']} ({override['level']} level). "
+                    f"{override['note']}",
+                )
+            )
     ctx.add_source(
         SourceRecord(
             dataset="sites",
@@ -87,7 +117,10 @@ def build_sites(ctx: Context, sites: list[dict]) -> pd.DataFrame:
             url=aq_cfg["url"],
             licence=aq_cfg["licence"],
             citation=aq_cfg["citation"],
-            note="Sub-basin values entered by hand; string_id identifies the row in the CSV.",
+            note=(
+                "Sub-basin values entered by hand; string_id identifies the row in the CSV. "
+                "Used as water_stress_score unless a site has a documented override."
+            ),
         )
     )
     return pd.DataFrame(rows)

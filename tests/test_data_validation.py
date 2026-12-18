@@ -51,6 +51,11 @@ def test_every_table_has_provenance_and_sources_cover_it(frames):
         assert used <= listed, f"{name}: sources {used - listed} not in the sources table"
 
 
+def test_site_water_stress_basis_is_a_listed_source(frames):
+    listed = set(frames["sources"]["source"])
+    assert set(frames["sites"]["water_stress_basis"]) <= listed
+
+
 def test_placeholder_profile_is_labelled(frames):
     profile = frames["gpu_profile"]
     assert profile["is_synthetic"].all()

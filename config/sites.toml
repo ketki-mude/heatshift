@@ -156,4 +156,21 @@ bws_label = "Low (<10%)"
 url = "https://files.wri.org/aqueduct/aqueduct-4-0-water-risk-data.zip"
 licence = "CC-BY-4.0"
 citation = "Kuzma, S. et al. 2023. Aqueduct 4.0: Updated decision-relevant global water risk indicators. Technical Note. WRI. https://doi.org/10.46830/writn.23.00061"
-note = "NOT REPRESENTATIVE: this sub-basin is mostly southern Johor (Malaysia). Aqueduct does not model Singapore's imported water, NEWater or desalination, and WRI's own country ranking gives Singapore no data. See docs/decisions.md."
+note = "NOT USED for the main results (decision D33): this sub-basin is mostly southern Johor (Malaysia), and Aqueduct does not model inter-basin transfers, so it misses Singapore's imported water, NEWater and desalination. Kept for a sensitivity run."
+
+[sites.water_stress_override]
+# Decision D33: Singapore's water stress weight comes from WRI's country-level baseline ranking
+# instead of the sub-basin above. Aqueduct 3.0 (2019) and 4.0 (2023) give Singapore NoData at
+# country level (4.0 rankings file Aqueduct40_rankings_download_Y2023M07D05.xlsx, sheet
+# country_baseline, gid_0 SGP: bws score -9999 for every weighting), so the latest WRI country
+# score is the 2010 baseline in the 2015 technical note, built on Aqueduct Global Maps 2.1.
+# This mixes Aqueduct versions (the other sites use 4.0 sub-basins); documented as such.
+score = 5.0
+label = "Extremely high (>80%)"
+level = "country"
+source = "wri_aqueduct_2_1_country_2010"
+title = "WRI Aqueduct Country Water Stress Ranking for 2010 (Aqueduct Global Maps 2.1), Table A2"
+url = "https://files.wri.org/d8/s3fs-public/aqueduct-water-stress-country-rankings-technical-note.pdf"
+licence = "CC-BY-4.0"
+citation = "Luo, T., R. Young, P. Reig. 2015. 'Aqueduct Projected Water Stress Country Rankings.' Technical Note. Washington, D.C.: World Resources Institute. Table A2 'Aqueduct Country Water Stress Ranking for 2010 using Updated Aqueduct Global Maps 2.1': 'Singapore 5.00' (all sectors; rank 1, tied)"
+note = "Country-level baseline score from an older Aqueduct version (2.1, baseline year 2010), because Aqueduct 3.0 and 4.0 give Singapore no country score. The 4.0 sub-basin score ('Low') is used in a sensitivity run. Like any Aqueduct score, it ignores how well a country manages water: WRI's 2015 note says Singapore 'is known for managing water exceptionally well in order to ensure a stable supply'."

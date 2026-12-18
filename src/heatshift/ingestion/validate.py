@@ -107,6 +107,7 @@ def check_sites(df: pd.DataFrame) -> list[str]:
     p += _range(df, "sites", "longitude", -180, 180)
     p += _range(df, "sites", "water_price_usd_per_m3", 0.01, 50)
     p += _range(df, "sites", "aqueduct_bws_score", 0, 5)
+    p += _range(df, "sites", "water_stress_score", 0, 5)
     return p
 
 
