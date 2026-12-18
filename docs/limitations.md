@@ -11,7 +11,13 @@ project is built; each item says where it applies.
 - **Simulation, not a real data center.** No measurements from a real facility are used. Published
   PUE and WUE values are used only as sanity checks ([method.md](method.md), section 9).
 - **Fixed air settings.** Supply air 25 °C and a server temperature rise of 11 K are assumptions,
-  never optimised. When outside air is used it is 100% outside air; partial mixing is not modelled.
+  never optimised. Outside air colder than the supply air is assumed to mix with return air to
+  exactly the setpoint; humidification and the lower humidity limits are ignored.
+- **A fixed air-path rule that saves electricity, not water.** Outside air is used whenever,
+  after evaporation, it is cooler than the return air, because that lowers the chiller's load.
+  In the hottest dry hours this evaporates more water than recirculating would (in Phoenix's
+  analysis week, in about half of the hours that use outside air). The planner cannot choose
+  the air path by cost.
 - **Direct evaporative cooling only, with a strict dew-point limit.** Supply air may not exceed a
   17 °C dew point (ASHRAE A1 allowable). In humid-hot hours (Phoenix's July monsoon) this stops
   evaporation after a few kelvin, so the chiller often runs alone. Indirect evaporative cooling and

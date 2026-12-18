@@ -134,6 +134,10 @@ Phase 3:
   few kelvin in humid-hot hours (Phoenix in the July monsoon), so the chiller often runs alone.
   Many hyperscale sites run in the wider A2 envelope (21 °C dew point). Keep A1 as the default
   and add A2 as a sensitivity run?
+- **Air path chosen by cost?** The cooling model uses outside air whenever that lowers the
+  chiller's load (D44). In the hottest dry hours this saves electricity but evaporates more
+  water than recirculating. An option: pick, each hour, the cheaper of outside air and
+  recirculation at the planner's prices (electricity + water x stress weight). It stays linear.
 - **Host idle power.** Host power is the same busy or idle (D49) because no published idle
   figure was found. A lower idle figure would make leaving GPUs idle save more energy.
 - **The placeholder at low utilisation.** With peak-sized load (D43), average utilisation is

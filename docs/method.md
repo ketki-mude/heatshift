@@ -16,6 +16,27 @@ uv run python -m heatshift.engine --site phoenix --load 0.8 --batch-share 0.30
 uv run python -m heatshift.engine --help   # labelling, load basis, facility, carbon price, profile
 ```
 
+## 0. How the parts fit, and where cooling comes in
+
+```text
+request trace ──> workload (interactive + batch tokens per 5 minutes)        section 2
+GPU profile ────> GPU-seconds and server watts per power cap                 section 3
+site weather ───> cooling model: hourly PUE and WUE per kWh of IT energy     section 4
+prices, carbon,
+water + PUE/WUE ─> cost of 1 kWh of IT energy in each hour                   section 5
+all of the above ─> planner: power caps and batch timing per hour (LP)       section 5
+plan ───────────> simulator: IT energy and service in 5-minute steps         section 7
+IT energy x hourly PUE and WUE ─> facility energy, water, cost, carbon       section 8
+```
+
+Cooling enters in two places: the planner's hourly cost (an hour that needs the chiller or
+evaporates a lot of water costs more per kWh of IT energy) and the metrics (facility energy and
+water). Cooling per kWh of IT energy depends only on that hour's weather, not on how busy the
+hour is. So a policy can lower cooling in only two ways:
+
+- use less IT energy (lower power caps), which lowers cooling in proportion;
+- move batch work into hours with a lower PUE and WUE (time shifting).
+
 ## 1. Time
 
 - **Horizon:** the analysis week (168 h, 15–21 July 2024, site-local) plus a 24 h lookahead, so
@@ -90,7 +111,8 @@ outside). Humidity ratio W = 0.621945 e / (p − e) at sea-level pressure.
 **Air path** (supply setpoint T_s = 25 °C, server temperature rise dT = 11 K, return air
 T_r = T_s + dT; outside air T, wet-bulb T_wb, dew point T_dp):
 
-1. *hot* = max(T, T_s): the outside air that needs cooling to T_s.
+1. *hot* = max(T, T_s): the outside air that needs cooling to T_s. Outside air colder than
+   T_s is mixed with return air to reach T_s: free cooling, fans only.
 2. Evaporative facility only: evaporation takes the air towards its wet-bulb,
    T_after = T − e (T − T_wb) with effectiveness e = 0.85, but not below T_s and not so far
    that the supply air's dew point passes `max_dew_point_c` = 17 °C (adiabatic evaporation
@@ -99,6 +121,12 @@ T_r = T_s + dT; outside air T, wet-bulb T_wb, dew point T_dp):
    - evaporative heat fraction = (*hot* − T_after) / dT,
    - chiller load fraction = (T_after − T_s) / dT.
    Otherwise the facility recirculates and the chiller removes all the heat (load = 1).
+   Both fractions are per kWh of IT heat. When outside air hotter than T_s is used, its own
+   excess heat must be removed too, so the fractions can add up to more than 1.
+   This fixed rule uses outside air whenever that lowers the chiller's load, which saves
+   electricity but not always water: in the hottest dry hours, evaporating water to cool hot
+   outside air can use more water than recirculating would. The planner does not choose the
+   air path.
 4. Modes reported per hour: `free`, `evaporative`, `evaporative+chiller`, `economiser+chiller`,
    `chiller`.
 
@@ -276,8 +304,9 @@ Published figures (annual fleet averages):
 
 These are **not like-for-like**, and the model should come out worse:
 
-- The model runs a summer window at two hot sites and one humid one; the published figures are
-  whole years across fleets that are mostly in milder climates.
+- The model runs a summer window at a hot, dry site (Phoenix), a hot, humid one (Singapore)
+  and a mild one (The Dalles) during a hot week. The published figures are whole years across
+  fleets that are mostly in milder climates.
 - 100% outside air with *direct* evaporation and a 17 °C dew-point cap (ASHRAE A1 allowable).
   In Phoenix's July monsoon the cap stops evaporation after a few kelvin, so the chiller often
   runs alone. Fleets that use the wider A2 envelope or indirect evaporative cooling need the
