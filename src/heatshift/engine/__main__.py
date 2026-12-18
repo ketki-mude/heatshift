@@ -53,9 +53,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     s = r.summary
-    gpu_label = (
-        f"PLACEHOLDER (not measured): {r.gpu.source}" if r.gpu.is_synthetic else r.gpu.source
-    )
+    gpu_label = r.gpu.source
+    if r.gpu.is_synthetic and not gpu_label.startswith("PLACEHOLDER"):
+        gpu_label = f"PLACEHOLDER (not measured): {gpu_label}"
     print("SIMULATED. Not measurements of a real data center.")
     print(f"GPU profile: {r.gpu.profile_id} - {gpu_label}")
     print(f"Batch labels: synthetic ({r.workload.labelling}), share {r.workload.batch_share:.3f}")
