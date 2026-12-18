@@ -1,0 +1,10 @@
+# Docs
+
+| Document | Contents | Status |
+| --- | --- | --- |
+| [decisions.md](decisions.md) | Agreed project decisions and open questions | Current |
+| [limitations.md](limitations.md) | What the simulation does not capture | Current, grows each phase |
+| [../data/README.md](../data/README.md) | Data sources with links, licences and citations | Phase 1 |
+| profiling.md | Runbook for renting a GPU and running the profiler | Phase 2 |
+| method.md | Cooling model, planner formulation, policies, metrics | Phase 3 |
+| architecture.md | Components and data flow (Mermaid diagram) | Phase 7 |

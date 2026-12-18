@@ -1,0 +1,40 @@
+# HeatShift: working rules for Claude
+
+Heat-aware LLM inference orchestrator. Portfolio project: credibility depends on honesty.
+
+## How we work
+
+- Build in phases (0–7, see the README roadmap). At the end of EACH phase: run the tests,
+  summarise what was built, list assumptions, then STOP for review before the next phase.
+- Small, focused commits with clear messages. Never push unless asked.
+- Ask before adding any dependency that is not already in `pyproject.toml` or the fixed tech
+  stack. Do NOT use PostgreSQL, Kafka, Kubernetes, Redis, Next.js, CP-SAT or RL.
+- Secrets come only from environment variables (`.env`, git-ignored; `.env.example` committed).
+- Agreed decisions and open questions are logged in `docs/decisions.md`. Add new ones there.
+
+## Honesty rules
+
+- Never invent or hard-code result numbers. Every number in the README, charts or UI comes from a
+  script that produces it (README results live between generated markers).
+- Any placeholder or synthetic input (e.g. the placeholder GPU profile) is labelled as such in
+  code, charts and UI, driven by the `source` / `is_synthetic` columns.
+- Do not claim novelty: HeatShift combines published ideas (see README, Related work).
+- Tests check correctness (conservation, capacity, energy balance), never desired results.
+
+## Commands
+
+```bash
+make install   # uv sync
+make test      # uv run pytest
+make lint      # ruff check + ruff format --check (what CI runs)
+make fmt       # auto-fix
+```
+
+macOS needs `brew install libomp` for LightGBM. Pytest markers: `data` (needs `make data`),
+`gpu` (needs NVIDIA GPU), `slow`.
+
+## Layout
+
+Python package in `src/heatshift/` (ingestion, profiler, engine, experiments, forecasting, api).
+Parameters in `config/*.toml` with a source comment on each value. Data in `data/raw` and
+`data/processed` is git-ignored and rebuilt by scripts.
