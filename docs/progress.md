@@ -115,3 +115,23 @@ README block, both generated.
 - Everything Phases 4 and 5 list; the dashboard labels it from the result flags.
 - Not deployed; the Docker images are built only in CI (Docker does not run on the development
   machine).
+
+## Phase 7: documentation and packaging (2026-12-18)
+
+**Built**
+
+- [architecture.md](architecture.md): the pipeline, packages, where numbers and labels come from,
+  the API endpoints, the dashboard, tests and CI.
+- README: full citations for the related work (venues and DOIs checked; three are preprints and
+  say so; authors' initials given only where confirmed), dashboard screenshots, current status,
+  roadmap and wording brought up to date.
+- `make demo` checked end to end on a clean build (install, build the dashboard, serve both at
+  http://127.0.0.1:8000). `uv build` produces a clean wheel and sdist.
+
+**Left for the project owner**
+
+- GPU profiling (`make profile`, docs/profiling.md) and the four open Phase 2 questions in
+  decisions.md. Until then every power-cap result stays PROVISIONAL.
+- Deployment (docs/deploy.md): accounts, then the API and the dashboard.
+- The open question on headroom for forecast error (decisions.md, Open).
+- Rotate the EIA and OpenEI API keys.
