@@ -192,7 +192,10 @@ def test_readme_on_disk_is_the_generated_block(facts):
     readme = (REPO_ROOT / "README.md").read_text()
     i = readme.index(report.README_START)
     j = readme.index(report.README_END) + len(report.README_END)
-    assert readme[i:j] == report.readme_block(facts)
+    from heatshift.experiments import forecast_report as fr
+
+    extra = fr.readme_line(fr.load(RESULTS, facts.site_names))
+    assert readme[i:j] == report.readme_block(facts, extra)
 
 
 @needs_results
@@ -244,3 +247,52 @@ def test_results_carry_no_request_urls():
     assert "api_key" not in text.lower()
     for src in json.loads(text)["sources"]:
         assert "?" not in (src["url"] or "")
+
+
+# ------------------------------------------------------------------ forecasts (Phase 5)
+
+from heatshift.experiments import forecast_report  # noqa: E402
+
+HAVE_FORECASTS = (RESULTS / "forecast_summary.parquet").exists()
+
+
+@pytest.fixture(scope="module")
+def ffacts(facts):
+    if not HAVE_FORECASTS:
+        pytest.skip("forecast results not built")
+    return forecast_report.load(RESULTS, facts.site_names)
+
+
+def test_perfect_mode_keeps_all_of_its_own_saving(ffacts):
+    k = ffacts.kept()
+    assert np.allclose(k.loc[k["mode"] == "perfect", "kept"].dropna(), 1.0)
+
+
+def test_kept_is_change_over_perfect_change(ffacts):
+    k = ffacts.kept()
+    ok = k["perfect"] < 0
+    assert np.allclose(k.loc[ok, "kept"], k.loc[ok, "change"] / k.loc[ok, "perfect"])
+
+
+def test_forecast_headline_mentions_misses_only_when_there_are_some(ffacts):
+    text = "\n".join(forecast_report.headline(ffacts))
+    k = ffacts.kept()
+    real = k[(k["policy"] == "joint") & k["mode"].isin(forecast_report.REAL_MODES)]
+    assert ("miss the latency target" in text) == bool((real["interactive_miss_pct"] > 0.005).any())
+    clean = dataclasses.replace(
+        ffacts, summary=ffacts.summary.assign(interactive_miss_pct=0.0, batch_late_pct=0.0)
+    )
+    assert "miss the latency target" not in "\n".join(forecast_report.headline(clean))
+
+
+def test_every_forecast_run_compares_with_the_same_baseline(ffacts):
+    s = ffacts.summary
+    base = s[s["policy"] == "baseline"]
+    cols = ["facility_kwh", "water_l", "bill_usd"]
+    for (_site, _cp), g in base.groupby(["site_id", "carbon_price_usd_per_t"]):
+        assert np.allclose(g[cols].to_numpy(), g[cols].iloc[0].to_numpy())
+
+
+def test_forecast_results_balance_energy(ffacts):
+    s = ffacts.summary
+    assert np.allclose(s["facility_kwh"], s["it_kwh"] + s["cooling_kwh"] + s["distribution_kwh"])

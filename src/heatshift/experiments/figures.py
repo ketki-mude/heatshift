@@ -328,3 +328,44 @@ def sensitivity_dots(
         stamp,
         path,
     )
+
+
+def forecast_modes(
+    kept: pd.DataFrame,
+    site_names: dict[str, str],
+    mode_names: dict[str, str],
+    stamp: str,
+    path: Path,
+) -> Path:
+    """HeatShift's facility-energy change per planning mode, one panel per site."""
+    sites = list(dict.fromkeys(kept["site_id"]))
+    modes = [m for m in mode_names if m in set(kept["mode"])]
+    fig, axes = plt.subplots(1, len(sites), figsize=(10, 3.4), sharex=True, squeeze=False)
+    fig.subplots_adjust(left=0.27, right=0.97, top=0.74, bottom=0.2, wspace=0.1)
+    lo = min(0.0, kept["change"].min())
+    for j, site in enumerate(sites):
+        ax = axes[0][j]
+        d = kept[kept["site_id"] == site].set_index("mode")
+        y = np.arange(len(modes))[::-1]
+        vals = [float(d.loc[m, "change"]) for m in modes]
+        ax.barh(y, vals, height=0.6, color=POLICY_COLOURS["joint"])
+        span = abs(lo) or 1.0
+        for yy, v, m in zip(y, vals, modes, strict=True):
+            miss = float(d.loc[m, "interactive_miss_pct"])
+            label = _pct_label(v) + (f", {miss:.2f}% misses" if miss > 0.005 else "")
+            ax.text(0.03 * span, yy, label, va="center", ha="left", fontsize=7.5)
+        ax.axvline(0, color=AXIS, linewidth=0.8)
+        ax.set_xlim(lo * 1.12, 0.95 * span)
+        ax.set_yticks(y, [mode_names[m] for m in modes] if j == 0 else [])
+        ax.tick_params(axis="y", length=0)
+        ax.grid(axis="y", visible=False)
+        ax.set_title(site_names.get(site, site))
+        ax.xaxis.set_major_formatter(lambda v, _: f"{v:g}%")
+        ax.set_xlabel("Facility energy vs baseline")
+    return _finish(
+        fig,
+        "HeatShift (joint) with real forecasts",
+        "Default point, carbon price $0. Misses: interactive tokens above the latency headroom.",
+        stamp,
+        path,
+    )

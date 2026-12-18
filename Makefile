@@ -3,7 +3,7 @@
 # so a stub can never be mistaken for a real run.
 
 .DEFAULT_GOAL := help
-.PHONY: help install test lint fmt data profile benchmark report dev clean
+.PHONY: help install test lint fmt data profile benchmark forecast report dev clean
 
 UV ?= uv
 
@@ -32,6 +32,9 @@ profile:  ## GPU power-cap x batch sweep on a GPU machine; ARGS="--model ... [--
 
 benchmark:  ## Run the benchmark grid -> results/, RESULTS.md, README results (needs make data)
 	$(UV) run python -m heatshift.experiments.benchmark $(ARGS)
+
+forecast:  ## Re-plan hourly with real forecasts -> results/forecast_*, RESULTS.md (needs make data)
+	$(UV) run python -m heatshift.experiments.forecast_benchmark $(ARGS)
 
 report:  ## Rebuild figures, RESULTS.md and the README results from results/ (no data needed)
 	$(UV) run python -m heatshift.experiments.benchmark --report-only

@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from heatshift.experiments import figures
+from heatshift import config
+from heatshift.experiments import figures, forecast_report
 from heatshift.experiments.figures import POLICY_NAMES
 from heatshift.paths import REPO_ROOT
 
@@ -567,7 +568,7 @@ def service_readme(f: Facts) -> str:
     return text
 
 
-def readme_block(f: Facts) -> str:
+def readme_block(f: Facts, extra: list[str] | None = None) -> str:
     col = "facility_kwh_vs_baseline_pct"
     dep = f.caps_dependence()
     rows = []
@@ -607,6 +608,7 @@ def readme_block(f: Facts) -> str:
         service_readme(f),
     ]
     L += [line.replace("- With", "- **Carbon.** With", 1) for line in carbon_lines(f)[:1]]
+    L += extra or []
     L += [
         "",
         "![Change against the baseline](results/figures/savings_default.png)",
@@ -632,10 +634,13 @@ def build(results_dir: Path, repo_root: Path = REPO_ROOT) -> None:
     hourly = pd.read_parquet(results_dir / "hourly.parquet")
     f = load(results_dir, hourly)
     write_figures(f, hourly, results_dir / FIG_DIR)
-    forecast_md = None
-    fc = results_dir / "forecast_report.md"
-    if fc.exists():
-        forecast_md = fc.read_text().splitlines()
+    ff = forecast_report.load(results_dir, f.site_names)
+    if ff is not None:
+        forecast_report.write_figure(ff, results_dir / FIG_DIR / "forecast_modes.png")
+    forecast_md = forecast_report.section(
+        ff, f"results/{FIG_DIR}/forecast_modes.png", config.load("forecast")
+    )
     (repo_root / "RESULTS.md").write_text(results_md(f, forecast_md))
     readme = repo_root / "README.md"
-    readme.write_text(replace_between_markers(readme.read_text(), readme_block(f)))
+    block = readme_block(f, forecast_report.readme_line(ff))
+    readme.write_text(replace_between_markers(readme.read_text(), block))

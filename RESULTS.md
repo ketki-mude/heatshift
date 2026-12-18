@@ -136,7 +136,90 @@ Facility energy / water against the baseline of the same run.
 
 ## Forecasts
 
-Not run yet (Phase 5).
+So far the planner knew the week's traffic and weather exactly. Here it re-plans every hour over the next 48 hours with what it could have known at that hour: archived day-ahead weather forecasts (Open-Meteo Previous Runs, ECMWF IFS), the same hour of the latest observed day for grid carbon, the tariff for prices, and a traffic forecast (LightGBM trained on the trace from 2024-05-29 up to the analysis week, or the same hour one week earlier). The baseline needs no forecast. Default point, as above.
+
+- **Re-planning every hour** over a 48 h window, with a perfect forecast, HeatShift keeps 100% of the one-plan-per-week facility-energy saving.
+- **Real forecasts, LightGBM traffic:** HeatShift keeps 97% to 98% of its perfect-forecast facility-energy saving, but 0.30% of interactive tokens miss the latency target (worst site; none with a perfect forecast).
+- **Real forecasts, seasonal-naive traffic:** HeatShift keeps 58% to 59% of its perfect-forecast facility-energy saving, but 0.15% of interactive tokens miss the latency target (worst site; none with a perfect forecast).
+- With real forecasts, Caps + timing (separate), Caps only save **more** energy than with a perfect forecast in some runs. That extra saving is paid for with latency misses: the traffic forecasts miss peaks, so the planner keeps too little headroom and runs at lower caps than the traffic needs.
+
+![Forecasts](results/figures/forecast_modes.png)
+
+### HeatShift at each site (carbon price $0)
+
+| Site | Planning | Facility energy | Kept | Planner's cost | Kept (cost) | Latency misses | Late batch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phoenix, Arizona | Perfect forecast, one plan for the week | -8.6% | 100% | -9.5% | 100% | 0.00% | 0.00% |
+| Phoenix, Arizona | Perfect forecast, re-planned hourly | -8.6% | 100% | -9.5% | 100% | 0.00% | 0.00% |
+| Phoenix, Arizona | Real forecasts, LightGBM traffic | -8.4% | 97% | -9.3% | 98% | 0.30% | 0.00% |
+| Phoenix, Arizona | Real forecasts, seasonal-naive traffic | -5.0% | 58% | -5.4% | 56% | 0.15% | 0.00% |
+| The Dalles, Oregon | Perfect forecast, one plan for the week | -8.4% | 100% | -8.7% | 100% | 0.00% | 0.00% |
+| The Dalles, Oregon | Perfect forecast, re-planned hourly | -8.4% | 100% | -8.7% | 100% | 0.00% | 0.00% |
+| The Dalles, Oregon | Real forecasts, LightGBM traffic | -8.2% | 98% | -8.5% | 98% | 0.30% | 0.00% |
+| The Dalles, Oregon | Real forecasts, seasonal-naive traffic | -4.9% | 59% | -5.0% | 58% | 0.15% | 0.00% |
+| Singapore | Perfect forecast, one plan for the week | -8.4% | 100% | -10.6% | 100% | 0.00% | 0.00% |
+| Singapore | Perfect forecast, re-planned hourly | -8.4% | 100% | -10.6% | 100% | 0.00% | 0.00% |
+| Singapore | Real forecasts, LightGBM traffic | -8.2% | 98% | -10.5% | 99% | 0.30% | 0.00% |
+| Singapore | Real forecasts, seasonal-naive traffic | -4.9% | 59% | -5.8% | 55% | 0.15% | 0.00% |
+
+Kept = the change with this kind of planning / the change with a perfect forecast and one plan for the week. Planner's cost = electricity + water x stress weight (+ carbon x carbon price).
+
+### Every policy (facility energy against the baseline, carbon price $0, range over sites)
+
+| Policy | Perfect forecast, one plan for the week | Perfect forecast, re-planned hourly | Real forecasts, LightGBM traffic | Real forecasts, seasonal-naive traffic |
+| --- | ---: | ---: | ---: | ---: |
+| HeatShift (joint) | -8.6% to -8.4% (misses ≤ 0.00%) | -8.6% to -8.4% (misses ≤ 0.00%) | -8.4% to -8.2% (misses ≤ 0.30%) | -5.0% to -4.9% (misses ≤ 0.15%) |
+| Caps only | -5.6% to -5.5% (misses ≤ 0.00%) | -5.4% (misses ≤ 0.00%) | -7.4% (misses ≤ 0.23%) | -4.4% to -4.3% (misses ≤ 0.15%) |
+| Timing only | -0.4% to 0.0% (misses ≤ 0.00%) | -0.4% to 0.0% (misses ≤ 0.00%) | -0.3% to 0.0% (misses ≤ 0.00%) | -0.1% to 0.0% (misses ≤ 0.00%) |
+| Caps + timing (separate) | -7.2% to -6.8% (misses ≤ 0.00%) | -7.1% to -6.8% (misses ≤ 0.00%) | -7.9% to -7.6% (misses ≤ 0.23%) | -4.7% to -4.4% (misses ≤ 0.15%) |
+
+### HeatShift at a carbon price of $190/t
+
+| Site | Planning | Facility energy | Kept | Planner's cost | Kept (cost) | Latency misses | Late batch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phoenix, Arizona | Perfect forecast, one plan for the week | -8.5% | 100% | -8.7% | 100% | 0.00% | 0.00% |
+| Phoenix, Arizona | Perfect forecast, re-planned hourly | -8.5% | 100% | -8.7% | 100% | 0.00% | 0.00% |
+| Phoenix, Arizona | Real forecasts, LightGBM traffic | -8.3% | 99% | -8.5% | 97% | 0.30% | 0.00% |
+| The Dalles, Oregon | Perfect forecast, one plan for the week | -8.4% | 100% | -8.4% | 100% | 0.00% | 0.00% |
+| The Dalles, Oregon | Perfect forecast, re-planned hourly | -8.4% | 100% | -8.4% | 100% | 0.00% | 0.00% |
+| The Dalles, Oregon | Real forecasts, LightGBM traffic | -8.2% | 98% | -8.2% | 97% | 0.30% | 0.00% |
+| Singapore | Perfect forecast, one plan for the week | -8.4% | 100% | -10.0% | 100% | 0.00% | 0.00% |
+| Singapore | Perfect forecast, re-planned hourly | -8.4% | 100% | -10.0% | 100% | 0.00% | 0.00% |
+| Singapore | Real forecasts, LightGBM traffic | -8.2% | 98% | -9.9% | 99% | 0.30% | 0.00% |
+
+Late batch work at this price: Caps + timing (separate) at Phoenix, Arizona (real forecasts, lightgbm traffic): 0.76%; Timing only at The Dalles, Oregon (real forecasts, lightgbm traffic): 0.04%; Caps + timing (separate) at The Dalles, Oregon (real forecasts, lightgbm traffic): 3.34%.
+
+### Forecast accuracy
+
+Traffic: WAPE (sum of absolute errors / sum of actual values) over every decision hour of the week and every lead in the window. The trace is the same at every site.
+
+| Series | lightgbm, 0-23 h | lightgbm, 24-47 h | seasonal naive, 0-23 h | seasonal naive, 24-47 h |
+| --- | ---: | ---: | ---: | ---: |
+| Interactive prompt tokens | 75% | 73% | 191% | 166% |
+| Interactive output tokens | 81% | 83% | 149% | 128% |
+| Busiest 5 minutes of interactive tokens | 63% | 58% | 127% | 112% |
+| Batch prompt tokens (cohort) | 102% | 102% | 306% | 329% |
+| Batch output tokens (cohort) | 101% | 100% | 390% | 372% |
+
+Weather: mean absolute error of the archived ECMWF IFS forecasts against the ERA5 reanalysis used as the actual weather, over the analysis week and lookahead, by how many days before the valid hour the forecast was issued. The planner uses lead 1-3 days (48 h window, 12 h publication margin).
+
+| Site | Variable | Lead 1 d | Lead 2 d | Lead 3 d | Lead 7 d |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Phoenix, Arizona | temp | 1.4 °C | 1.6 °C | 1.9 °C | 1.5 °C |
+| Phoenix, Arizona | rh | 5.6 % RH | 6.8 % RH | 7.8 % RH | 7.8 % RH |
+| The Dalles, Oregon | temp | 1.4 °C | 1.3 °C | 1.3 °C | 2.8 °C |
+| The Dalles, Oregon | rh | 12.4 % RH | 13.1 % RH | 11.8 % RH | 13.0 % RH |
+| Singapore | temp | 1.1 °C | 1.1 °C | 1.1 °C | 1.4 °C |
+| Singapore | rh | 3.1 % RH | 3.3 % RH | 3.5 % RH | 4.1 % RH |
+
+Grid carbon and the planner's resulting cost per IT kWh (weather + carbon forecasts, known tariff): WAPE.
+
+| Site | Grid carbon (high bound), seasonal naive | Planning cost per IT kWh |
+| --- | ---: | ---: |
+| Phoenix, Arizona | 5.7% | 1.4% |
+| The Dalles, Oregon | 9.2% | 0.9% |
+| Singapore | 0.0% | 0.2% |
+
 
 ## Reproduce
 
