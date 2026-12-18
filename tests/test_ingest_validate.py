@@ -38,7 +38,7 @@ def frames(small_window):
         "requests": requests,
         "weather": hourly(w, temp_c=25.0, rh_pct=50.0),
         "prices": hourly(w, price_usd_per_kwh=0.08),
-        "carbon": hourly(w, kg_co2_per_kwh=0.4, is_imputed=False),
+        "carbon": hourly(w, kg_co2_per_kwh_low=0.4, kg_co2_per_kwh_high=0.45, is_imputed=False),
         "sites": pd.DataFrame(
             {
                 "site_id": ["a"],
@@ -70,7 +70,8 @@ def problems_after(frames, window, table, change):
         ("weather", lambda d: d.assign(rh_pct=120.0), "rh_pct"),
         ("weather", lambda d: d.assign(temp_c=float("nan")), "missing values in 'temp_c'"),
         ("prices", lambda d: d.assign(price_usd_per_kwh=-0.1), "price_usd_per_kwh"),
-        ("carbon", lambda d: d.assign(kg_co2_per_kwh=2.0), "kg_co2_per_kwh"),
+        ("carbon", lambda d: d.assign(kg_co2_per_kwh_low=2.0), "kg_co2_per_kwh_low"),
+        ("carbon", lambda d: d.assign(kg_co2_per_kwh_high=0.3), "high below"),
         ("carbon", lambda d: d.assign(is_imputed=True), "interpolated hours"),
         ("carbon", lambda d: d.assign(site_id="b"), "sites ['b'] != sites table"),
         ("prices", lambda d: d.drop(columns="source"), "missing provenance column 'source'"),

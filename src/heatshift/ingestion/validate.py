@@ -89,7 +89,10 @@ def check_prices(df: pd.DataFrame) -> list[str]:
 
 def check_carbon(df: pd.DataFrame, max_imputed_share: float = 0.05) -> list[str]:
     p = _provenance(df, "carbon") + _hourly_grid(df, "carbon")
-    p += _range(df, "carbon", "kg_co2_per_kwh", 0.0, 1.5)
+    p += _range(df, "carbon", "kg_co2_per_kwh_low", 0.0, 1.5)
+    p += _range(df, "carbon", "kg_co2_per_kwh_high", 0.0, 1.5)
+    if (df["kg_co2_per_kwh_high"] < df["kg_co2_per_kwh_low"] - 1e-12).any():
+        p.append("carbon: kg_co2_per_kwh_high below kg_co2_per_kwh_low")
     share = df.groupby("site_id")["is_imputed"].mean()
     for site_id, s in share[share > max_imputed_share].items():
         p.append(f"carbon: {site_id} has {s:.1%} interpolated hours")

@@ -14,6 +14,8 @@ CFG = {
     "emission_factors_lb_per_kwh": {"COL": 2.31, "NG": 0.96, "OIL": 2.46},
     "zero_carbon": ["NUC", "WAT", "SUN", "WND", "OTH"],
     "excluded": ["BAT", "UNK"],
+    "uncertain": "OTH",
+    "uncertain_upper_as": "NG",
 }
 KG = 0.45359237
 
@@ -42,15 +44,19 @@ def test_hourly_intensity_matches_hand_calculation():
         ]
     )
     out = carbon.hourly_intensity(df, CFG).set_index("ts_utc")
-    expected_h0 = (100 * 2.31 + 100 * 0.96) * KG / 400  # kg/kWh over 400 MWh counted
-    assert out.loc["2024-07-15 00:00", "kg_co2_per_kwh"] == pytest.approx(expected_h0)
+    low_h0 = (100 * 2.31 + 100 * 0.96) * KG / 400  # kg/kWh over 400 MWh counted, OTH as zero
+    high_h0 = (100 * 2.31 + (100 + 50) * 0.96) * KG / 400  # OTH at the natural-gas factor
+    assert out.loc["2024-07-15 00:00", "kg_co2_per_kwh_low"] == pytest.approx(low_h0)
+    assert out.loc["2024-07-15 00:00", "kg_co2_per_kwh_high"] == pytest.approx(high_h0)
     assert out.loc["2024-07-15 00:00", "share_other"] == pytest.approx(50 / 400)
-    assert out.loc["2024-07-15 01:00", "kg_co2_per_kwh"] == pytest.approx(0.0)
+    assert out.loc["2024-07-15 01:00", "kg_co2_per_kwh_low"] == pytest.approx(0.0)
+    assert out.loc["2024-07-15 01:00", "kg_co2_per_kwh_high"] == pytest.approx(0.0)
 
 
 def test_hourly_intensity_no_generation_is_nan():
     out = carbon.hourly_intensity(gen([("2024-07-15 00:00", "SUN", 0)]), CFG)
-    assert np.isnan(out["kg_co2_per_kwh"].iloc[0])
+    assert np.isnan(out["kg_co2_per_kwh_low"].iloc[0])
+    assert np.isnan(out["kg_co2_per_kwh_high"].iloc[0])
 
 
 def test_hourly_intensity_rejects_unclassified_fuel():
@@ -61,6 +67,14 @@ def test_hourly_intensity_rejects_unclassified_fuel():
 def test_fuel_classes_must_not_overlap():
     with pytest.raises(ValueError):
         carbon.fuel_classes({**CFG, "zero_carbon": ["NG"]})
+
+
+@pytest.mark.parametrize(
+    "change", [{"uncertain": "COL"}, {"uncertain": "XYZ"}, {"uncertain_upper_as": "SUN"}]
+)
+def test_fuel_classes_check_the_uncertain_type(change):
+    with pytest.raises(ValueError):
+        carbon.fuel_classes({**CFG, **change})
 
 
 def test_fill_gaps_interpolates_short_interior_gaps():

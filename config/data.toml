@@ -64,13 +64,19 @@ page_size = 5000
 max_gap_hours = 3   # interior gaps up to this length are linearly interpolated and flagged
 licence = "Public domain (U.S. government work; https://www.eia.gov/about/copyrights_reuse.php)"
 citation = "U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), via EIA API v2"
-note = "Production-based: imports from other balancing authorities are not counted. 'OTH' (other) is treated as zero-carbon (EIA treats biomass as carbon neutral), which may understate intensity; its share is kept in carbon.share_other."
+note = "Production-based: imports from other balancing authorities are not counted. Reported as a range (decision D34): 'OTH' (other) counts as zero-carbon in kg_co2_per_kwh_low and at the natural-gas factor in kg_co2_per_kwh_high; its share is kept in carbon.share_other."
 emission_factors_citation = "EIA FAQ 'How much carbon dioxide is produced per kilowatthour of U.S. electricity generation?' (2023 data, last updated 11 Dec 2024), https://www.eia.gov/tools/faqs/faq.php?id=74&t=11"
 # Fuel-type codes as returned by the API's fueltype facet. A code in no list stops the run.
 # SNB / WNB: solar / wind with integrated battery storage (generation).
 zero_carbon = ["NUC", "WAT", "SUN", "WND", "GEO", "SNB", "WNB", "OTH"]
 # Storage and unknown: not counted in either sum.
 excluded = ["BAT", "PS", "OES", "UES", "UNK"]
+# Carbon is reported as a range (decision D34). The uncertain fuel type counts as zero-carbon in
+# the lower bound and gets the factor of `uncertain_upper_as` in the upper bound. In AZPS, OTH
+# peaks in the evening right after solar falls (consistent with battery discharge, since AZPS
+# reports no separate storage types); its true intensity is that of the charging energy.
+uncertain = "OTH"
+uncertain_upper_as = "NG"
 
 # pounds CO2 per kWh generated, utility-scale plants incl. CHP, 2023 (EIA FAQ above)
 [eia930.emission_factors_lb_per_kwh]

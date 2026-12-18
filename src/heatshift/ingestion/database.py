@@ -15,7 +15,7 @@ TABLES = {
     "requests": "AI request traces (BurstGPT, Azure LLM Inference 2023). One row per request.",
     "weather": "Hourly 2 m temperature and relative humidity per site (Open-Meteo, ERA5).",
     "prices": "Hourly electricity energy price per site, USD/kWh (energy charges only).",
-    "carbon": "Hourly grid carbon intensity per site, kg CO2/kWh.",
+    "carbon": "Hourly grid carbon intensity per site, kg CO2/kWh, as a low-high range.",
     "grid_generation": "EIA-930 hourly net generation by fuel type per balancing authority.",
     "sites": "Sites: location, grid region, tariff, water price, water stress.",
     "gpu_profile": "GPU profile per model, power cap, batch size. PLACEHOLDER until Phase 2.",

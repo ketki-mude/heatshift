@@ -9,6 +9,10 @@ over generating fuel types. Storage and unknown types are excluded from both sum
 was generated earlier or cannot be attributed). Negative generation (station use) is clipped to 0.
 Imports from other BAs are not counted (a documented limitation).
 
+Intensity is reported as a range (decision D34): the "uncertain" fuel type (EIA's OTH, "other")
+counts as zero-carbon in kg_co2_per_kwh_low and at the natural-gas factor in kg_co2_per_kwh_high.
+Any carbon-saving claim must hold under the less favourable bound.
+
 EIA API hourly periods are labelled with the UTC time at the END of the hour (checked against the
 EIA-930 bulk files' "UTC Time at End of Hour" column). They are shifted back one hour here so that
 every HeatShift table uses hour-start timestamps.
@@ -42,7 +46,8 @@ CARBON_COLUMNS = [
     "site_id",
     "ts_utc",
     "ts_local",
-    "kg_co2_per_kwh",
+    "kg_co2_per_kwh_low",
+    "kg_co2_per_kwh_high",
     "resolution",
     "ba",
     "is_imputed",
@@ -68,14 +73,18 @@ def fuel_classes(cfg: dict) -> tuple[dict[str, float], set[str], set[str]]:
     overlap = (set(emitting) & zero) | (set(emitting) & excluded) | (zero & excluded)
     if overlap:
         raise ValueError(f"fuel types in more than one class: {overlap}")
+    if cfg["uncertain"] not in zero:
+        raise ValueError("the uncertain fuel type must be zero-carbon in the lower bound")
+    if cfg["uncertain_upper_as"] not in emitting:
+        raise ValueError("uncertain_upper_as must name an emitting fuel type")
     return emitting, zero, excluded
 
 
 def hourly_intensity(gen: pd.DataFrame, cfg: dict) -> pd.DataFrame:
-    """Per-hour intensity from long-format generation (ts_utc, fueltype, mwh).
+    """Per-hour intensity range from long-format generation (ts_utc, fueltype, mwh).
 
-    Returns ts_utc, kg_co2_per_kwh (NaN where no generation is reported) and share_other
-    (fraction of counted generation reported as 'OTH').
+    Returns ts_utc, kg_co2_per_kwh_low / kg_co2_per_kwh_high (NaN where no generation is
+    reported) and share_other (fraction of counted generation of the uncertain type, 'OTH').
     """
     emitting, zero, excluded = fuel_classes(cfg)
     unknown = set(gen["fueltype"]) - set(emitting) - zero - excluded
@@ -84,12 +93,14 @@ def hourly_intensity(gen: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     counted = gen[~gen["fueltype"].isin(excluded)].copy()
     counted["mwh"] = counted["mwh"].clip(lower=0)
     counted["kg"] = counted["mwh"] * counted["fueltype"].map(emitting).fillna(0.0) * 1000.0
-    counted["other_mwh"] = counted["mwh"].where(counted["fueltype"] == "OTH", 0.0)
+    counted["other_mwh"] = counted["mwh"].where(counted["fueltype"] == cfg["uncertain"], 0.0)
     per_hour = counted.groupby("ts_utc")[["mwh", "kg", "other_mwh"]].sum(min_count=1)
     total_kwh = per_hour["mwh"] * 1000.0
+    kg_high = per_hour["kg"] + per_hour["other_mwh"] * 1000.0 * emitting[cfg["uncertain_upper_as"]]
     out = pd.DataFrame(
         {
-            "kg_co2_per_kwh": (per_hour["kg"] / total_kwh).where(total_kwh > 0),
+            "kg_co2_per_kwh_low": (per_hour["kg"] / total_kwh).where(total_kwh > 0),
+            "kg_co2_per_kwh_high": (kg_high / total_kwh).where(total_kwh > 0),
             "share_other": (per_hour["other_mwh"] / per_hour["mwh"]).where(total_kwh > 0),
         }
     )
@@ -175,7 +186,10 @@ def eia_carbon(
     gen = gen[gen["ts_utc"].between(hours["ts_utc"].min(), hours["ts_utc"].max())]
     intensity = hourly_intensity(gen, c)
     df = hours.merge(intensity, on="ts_utc", how="left", validate="one_to_one")
-    df["kg_co2_per_kwh"], df["is_imputed"] = fill_gaps(df["kg_co2_per_kwh"], c["max_gap_hours"])
+    df["kg_co2_per_kwh_low"], df["is_imputed"] = fill_gaps(
+        df["kg_co2_per_kwh_low"], c["max_gap_hours"]
+    )
+    df["kg_co2_per_kwh_high"], _ = fill_gaps(df["kg_co2_per_kwh_high"], c["max_gap_hours"])
     df["share_other"] = df["share_other"].fillna(0.0)
     source = f"eia930:{ba}"
     df = df.assign(
@@ -206,7 +220,8 @@ def published_constant_carbon(ctx: Context, site: dict, window: Window) -> pd.Da
     hours = local_hours(window.start, window.end, site["timezone"])
     df = hours.assign(
         site_id=site["site_id"],
-        kg_co2_per_kwh=float(c["kg_co2_per_kwh"]),
+        kg_co2_per_kwh_low=float(c["kg_co2_per_kwh"]),  # one published value: no range
+        kg_co2_per_kwh_high=float(c["kg_co2_per_kwh"]),
         resolution="annual_average",
         ba=pd.NA,
         is_imputed=False,
