@@ -38,6 +38,12 @@ def share(v: float) -> str:
     return f"{100 * v:.0f}%"
 
 
+def carbon_range(r: pd.Series, sep: str) -> str:
+    """Carbon change at the low and high bound; one number when both print the same."""
+    lo, hi = pct(r["carbon_low_kg_vs_baseline_pct"]), pct(r["carbon_high_kg_vs_baseline_pct"])
+    return lo if lo == hi else f"{lo}{sep}{hi}"
+
+
 WATER_RATE = "water_l_per_b_total"  # litres per billion tokens (prompt + output) in the week
 
 
@@ -230,10 +236,7 @@ def default_table(f: Facts, site: str) -> list[str]:
                 "Facility energy": pct(r["facility_kwh_vs_baseline_pct"]),
                 "Water": water_change(r),
                 "Bill": pct(r["bill_usd_vs_baseline_pct"]),
-                "Carbon (low / high bound)": (
-                    f"{pct(r['carbon_low_kg_vs_baseline_pct'])} / "
-                    f"{pct(r['carbon_high_kg_vs_baseline_pct'])}"
-                ),
+                "Carbon (low / high bound)": carbon_range(r, " / "),
                 "Peak power": pct(r["peak_facility_kw_vs_baseline_pct"]),
             }
         rows.append(
@@ -256,14 +259,13 @@ def service(f: Facts) -> dict:
     s = f.summary
     base = s[s["policy"] == "baseline"].set_index("run_id")["interactive_miss_pct"]
     over_ids = set(base[base > OVERLOAD_MISS_PCT].index)
-    ok, over = s[~s["run_id"].isin(over_ids)], s[s["run_id"].isin(over_ids)]
+    ok = s[~s["run_id"].isin(over_ids)]
     extra = s["interactive_miss_pct"] - s["run_id"].map(base)
     return {
         "n_ok": ok["run_id"].nunique(),
         "n_over": len(over_ids),
         "ok_miss_max": float(ok["interactive_miss_pct"].max()) if len(ok) else float("nan"),
         "ok_late": ok.groupby("policy")["batch_late_pct"].max(),
-        "over_labels": sorted(over["run_label"].unique()),
         "over_base_miss": (float(base[list(over_ids)].min()), float(base[list(over_ids)].max()))
         if over_ids
         else None,
@@ -302,6 +304,36 @@ def _load_text(basis: str, load: float) -> str:
         if basis == "average"
         else f"busiest 5 minutes at {load:.0%} of the headroom"
     )
+
+
+def _site_list(f: Facts, sites: list[str]) -> str:
+    if set(sites) == set(f.sites) and len(sites) > 1:
+        return f"all {len(sites)} sites"
+    names = [f.site_names[s] for s in sites]
+    return names[0] if len(names) == 1 else "; ".join(names[:-1]) + " and " + names[-1]
+
+
+def overload_text(f: Facts) -> str:
+    """Plain words: which runs are overloaded (sites, load, flexible share) and why."""
+    o = overloaded_runs(f)
+    parts = []
+    for (basis, load, share_b), g in o.groupby(["load_basis", "load", "batch_share"], sort=False):
+        where = _site_list(f, list(dict.fromkeys(g["site_id"])))
+        how = (
+            f"the load is set by average GPU use ({load:.0%} at full power) instead of by the"
+            " busiest 5 minutes"
+            if basis == "average"
+            else f"the busiest 5 minutes are set to {load:.0%} of the safe capacity"
+        )
+        text = f"at {where} with {share_b:.0%} flexible work, when {how}"
+        if "peak_step_headroom_pct" in g.columns:
+            text += (
+                ". The traffic is bursty, so the busiest 5 minutes then need"
+                f" {_span_pct(g['peak_step_headroom_pct'], 0)} of the safe capacity even at full"
+                " power"
+            )
+        parts.append(text)
+    return ". Also ".join(parts)
 
 
 def overload_lines(f: Facts) -> list[str]:
@@ -398,10 +430,9 @@ def service_lines(f: Facts) -> list[str]:
         lo, hi = v["over_base_miss"]
         rng = f"{lo:.1f}%" if f"{lo:.1f}" == f"{hi:.1f}" else f"{lo:.1f}-{hi:.1f}%"
         lines.append(
-            f"- In {v['n_over']} runs ({'; '.join(v['over_labels'])}) the fleet is overloaded by"
-            f" design: even the baseline misses the latency target for {rng} of interactive"
-            " tokens (Overloaded runs, below). That is why load is sized from the busiest step"
-            " (D43)."
+            f"- In {v['n_over']} runs the fleet is overloaded by design: {overload_text(f)}."
+            f" Even the baseline misses the latency target for {rng} of interactive tokens"
+            " (Overloaded runs, below). That is why load is sized from the busiest step (D43)."
         )
     by_p = v["extra_miss_by_policy"]
     lines.append(
@@ -579,7 +610,8 @@ def results_md(f: Facts, forecast_md: list[str] | None = None) -> str:
         "Baseline row: totals for the week. Other rows: change against the baseline. Water in"
         " brackets: litres per billion tokens served (prompt + output), so a percentage of a"
         " small baseline can be read against the absolute amount. Carbon is a range (low / high"
-        " bound of the grid's carbon intensity, D34); claims use the less favourable end.",
+        " bound of the grid's carbon intensity, D34), one number when both bounds give the same"
+        " change; claims use the less favourable end.",
         "",
         "## How much of the saving rests on the placeholder curves",
         "",
@@ -695,8 +727,8 @@ def service_readme(f: Facts) -> str:
     text = f"{head} with HeatShift {miss_t} and {late_t} (to two decimals)."
     if v["n_over"]:
         text += (
-            f" In {v['n_over']} runs ({'; '.join(v['over_labels'])}) the fleet is overloaded for"
-            " every approach, the baseline included."
+            f" In {v['n_over']} runs the fleet is overloaded for every approach, the baseline"
+            f" included: {overload_text(f)}."
         )
     return text
 
@@ -704,6 +736,7 @@ def service_readme(f: Facts) -> str:
 def readme_block(f: Facts, extra: list[str] | None = None) -> str:
     col = "facility_kwh_vs_baseline_pct"
     dep = f.caps_dependence()
+    joint = f.default[f.default["policy"] == "joint"].set_index("site_id")
     rows = []
     for s in f.sites:
         rows.append(
@@ -715,10 +748,7 @@ def readme_block(f: Facts, extra: list[str] | None = None) -> str:
                     f" ({f.at(s, 'baseline', WATER_RATE):.0f} → {f.at(s, 'joint', WATER_RATE):.0f})"
                 ),
                 "Bill": pct(f.at(s, "joint", "bill_usd_vs_baseline_pct")),
-                "Carbon (range)": (
-                    f"{pct(f.at(s, 'joint', 'carbon_low_kg_vs_baseline_pct'))} to"
-                    f" {pct(f.at(s, 'joint', 'carbon_high_kg_vs_baseline_pct'))}"
-                ),
+                "Carbon (range)": carbon_range(joint.loc[s], " to "),
                 "Peak power": pct(f.at(s, "joint", "peak_facility_kw_vs_baseline_pct")),
             }
         )

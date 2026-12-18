@@ -154,3 +154,16 @@ README block, both generated.
   with a margin), the headroom load at peak and doubled traffic, the margin rule, the sweep
   repeating the main run at the default, the overload table, the water formatting and the API
   margin.
+
+## README rewrite (2026-12-18)
+
+- README shortened to about 150 lines for a general reader, in a fixed order: tagline, status,
+  dashboard screenshot, the idea in 30 seconds, generated results, how it works, what is real
+  and simulated, how it was checked, quick start, structure, terms, limitations, related work.
+- Moved, not deleted: the full reference list to [references.md](references.md); the detailed
+  model diagram, the dashboard description and the dark-mode screenshot to
+  [architecture.md](architecture.md). The data-source, status and limitation lists are merged
+  into one table; details stay in data/README.md, method.md and limitations.md.
+- Results generator: the overloaded runs are described in plain words (sites, load, flexible
+  share and why) instead of by their run label, and a carbon range whose bounds give the same
+  change shows one number.

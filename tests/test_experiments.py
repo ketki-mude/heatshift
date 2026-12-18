@@ -225,6 +225,28 @@ def test_water_change_shows_the_absolute_rate():
     assert report.water_change(dry, 0.0) == "n/a (0.0)"
 
 
+@pytest.mark.parametrize(
+    ("low", "high", "expect"), [(-5.71, -5.74, "-5.7%"), (-7.31, -7.39, "-7.3% to -7.4%")]
+)
+def test_carbon_range_shows_one_number_when_the_bounds_agree(low, high, expect):
+    r = pd.Series({"carbon_low_kg_vs_baseline_pct": low, "carbon_high_kg_vs_baseline_pct": high})
+    assert report.carbon_range(r, " to ") == expect
+
+
+@needs_results
+def test_overload_text_names_every_overloaded_site_and_setting(facts):
+    o = report.overloaded_runs(facts)
+    text = report.overload_text(facts)
+    if not len(o):
+        assert text == ""
+        return
+    for _, r in o.iterrows():
+        named = facts.site_names[r["site_id"]] in text or f"all {len(facts.sites)} sites" in text
+        assert named
+        assert f"{r['load']:.0%}" in text and f"{r['batch_share']:.0%} flexible work" in text
+    assert "brief's load basis" not in report.service_readme(facts)
+
+
 @needs_results
 def test_overloaded_runs_are_those_where_the_baseline_misses(facts):
     o = report.overloaded_runs(facts)

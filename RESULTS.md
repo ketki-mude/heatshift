@@ -26,7 +26,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Baseline | 3,360 kWh | 6,349 L (155.6) | $221 | 1,981 / 2,023 kg | 53.5 kW | 0.00% | 0.00% | 400 W |
 | HeatShift (joint) | -8.6% | -10.1% (139.8) | -9.3% | -7.3% / -7.4% | -32.7% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.6% | -5.7% (146.8) | -5.6% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
+| Caps only | -5.6% | -5.7% (146.8) | -5.6% | -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
 | Timing only | -0.4% | -2.3% (152.1) | -1.2% | +1.2% / +1.1% | -1.0% | 0.00% | 0.00% | 400 W |
 | Caps + timing (separate) | -7.2% | -8.6% (142.3) | -7.8% | -5.9% / -6.0% | -23.7% | 0.00% | 0.00% | 186 W |
 
@@ -35,8 +35,8 @@
 | Policy | Facility energy | Water | Bill | Carbon (low / high bound) | Peak power | Latency misses | Late batch | Mean cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Baseline | 3,092 kWh | 2,776 L (68.0) | $120 | 121 / 142 kg | 49.4 kW | 0.00% | 0.00% | 400 W |
-| HeatShift (joint) | -8.4% | -21.1% (53.7) | -8.7% | -5.7% / -5.7% | -32.6% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.5% | -6.6% (63.5) | -5.6% | -5.3% / -5.3% | -1.3% | 0.00% | 0.00% | 220 W |
+| HeatShift (joint) | -8.4% | -21.1% (53.7) | -8.7% | -5.7% | -32.6% | 0.00% | 0.00% | 155 W |
+| Caps only | -5.5% | -6.6% (63.5) | -5.6% | -5.3% | -1.3% | 0.00% | 0.00% | 220 W |
 | Timing only | -0.1% | -14.1% (58.5) | -0.4% | +2.8% / +2.7% | -2.2% | 0.00% | 0.00% | 400 W |
 | Caps + timing (separate) | -6.9% | -19.0% (55.1) | -7.2% | -4.5% / -4.6% | -23.6% | 0.00% | 0.00% | 186 W |
 
@@ -45,12 +45,12 @@
 | Policy | Facility energy | Water | Bill | Carbon (low / high bound) | Peak power | Latency misses | Late batch | Mean cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Baseline | 3,409 kWh | 6,649 L (163.0) | $630 | 1,371 / 1,371 kg | 53.8 kW | 0.00% | 0.00% | 400 W |
-| HeatShift (joint) | -8.4% | -8.4% (149.3) | -10.9% | -8.4% / -8.4% | -32.7% | 0.00% | 0.00% | 155 W |
-| Caps only | -5.5% | -5.5% (153.9) | -5.7% | -5.5% / -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
-| Timing only | 0.0% | 0.0% (162.9) | -3.0% | 0.0% / 0.0% | -0.5% | 0.00% | 0.00% | 400 W |
-| Caps + timing (separate) | -6.8% | -6.8% (151.9) | -9.0% | -6.8% / -6.8% | -6.1% | 0.00% | 0.00% | 189 W |
+| HeatShift (joint) | -8.4% | -8.4% (149.3) | -10.9% | -8.4% | -32.7% | 0.00% | 0.00% | 155 W |
+| Caps only | -5.5% | -5.5% (153.9) | -5.7% | -5.5% | 0.0% | 0.00% | 0.00% | 220 W |
+| Timing only | 0.0% | 0.0% (162.9) | -3.0% | 0.0% | -0.5% | 0.00% | 0.00% | 400 W |
+| Caps + timing (separate) | -6.8% | -6.8% (151.9) | -9.0% | -6.8% | -6.1% | 0.00% | 0.00% | 189 W |
 
-Baseline row: totals for the week. Other rows: change against the baseline. Water in brackets: litres per billion tokens served (prompt + output), so a percentage of a small baseline can be read against the absolute amount. Carbon is a range (low / high bound of the grid's carbon intensity, D34); claims use the less favourable end.
+Baseline row: totals for the week. Other rows: change against the baseline. Water in brackets: litres per billion tokens served (prompt + output), so a percentage of a small baseline can be read against the absolute amount. Carbon is a range (low / high bound of the grid's carbon intensity, D34), one number when both bounds give the same change; claims use the less favourable end.
 
 ## How much of the saving rests on the placeholder curves
 
@@ -72,7 +72,7 @@ The placeholder's power exponent p (throughput ~ power^p) is a guess (D35), so t
 
 - In the 97 runs where the fleet keeps up at full power (the baseline misses no more than 0.01% of interactive tokens), the largest share of interactive tokens above the latency headroom, for any policy, is 0.00%.
 - Batch tokens served after their deadline in those runs, worst case per policy: Baseline 0.00%; Caps only 0.00%; HeatShift (joint) 0.00%; Timing only 0.00%; Caps + timing (separate) 1.81%.
-- In 3 runs (Average utilisation 65% (brief's load basis)) the fleet is overloaded by design: even the baseline misses the latency target for 56.8% of interactive tokens (Overloaded runs, below). That is why load is sized from the busiest step (D43).
+- In 3 runs the fleet is overloaded by design: at all 3 sites with 30% flexible work, when the load is set by average GPU use (65% at full power) instead of by the busiest 5 minutes. The traffic is bursty, so the busiest 5 minutes then need 319% of the safe capacity even at full power. Even the baseline misses the latency target for 56.8% of interactive tokens (Overloaded runs, below). That is why load is sized from the busiest step (D43).
 - Latency misses above the baseline's in the same run, worst case over all runs: HeatShift (joint) +0.05 points; Caps only +0.00 points; Timing only +0.00 points; Caps + timing (separate) +0.00 points.
 
 ### Overloaded runs

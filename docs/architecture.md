@@ -55,6 +55,58 @@ Each stage writes files the next one reads, so a stage can be rerun alone:
 Because `results/` is committed, everything from `make report` down runs on a fresh clone with
 no keys and no downloads.
 
+## The model
+
+What the simulation computes, from inputs to results (the code layout is below):
+
+```mermaid
+flowchart TB
+    subgraph inputs["Real public data"]
+        trace["AI request trace<br/>BurstGPT, one week"]
+        profile["GPU profile<br/>speed and watts<br/>per power cap<br/>(placeholder for now)"]
+        weather["Hourly weather<br/>temperature,<br/>humidity"]
+        prices["Prices and carbon<br/>electricity, water,<br/>grid carbon"]
+    end
+
+    subgraph models["Models"]
+        workload["Workload<br/>urgent and<br/>flexible work"]
+        gpu["GPU and<br/>server model"]
+        cooling["Cooling model<br/>cooling energy and<br/>water per kWh"]
+        cost["Hourly cost<br/>of 1 kWh<br/>of computing"]
+        forecast["Forecasts<br/>day-ahead weather,<br/>traffic, carbon"]
+    end
+
+    planner["Planner<br/>linear program:<br/>power caps and timing"]
+    sim["Simulator<br/>5-minute steps"]
+    metrics["Metrics<br/>energy, water,<br/>cost, carbon,<br/>service quality"]
+    report["Report, API<br/>and dashboard"]
+
+    trace --> workload
+    profile --> gpu
+    weather --> cooling
+    cooling --> cost
+    prices --> cost
+    workload --> planner
+    gpu --> planner
+    cost --> planner
+    forecast -.->|"re-plan<br/>every hour"| planner
+    planner -->|"5 policies,<br/>same inputs"| sim
+    sim --> metrics
+    cooling -->|"hourly<br/>PUE, WUE"| metrics
+    metrics --> report
+
+    classDef data fill:#eef2f7,stroke:#8a9bb0,color:#1b1b1b
+    classDef model fill:#e6f2e7,stroke:#6f9a70,color:#1b1b1b
+    classDef core fill:#fdebcf,stroke:#c98a2b,color:#1b1b1b
+    classDef out fill:#efe6f6,stroke:#8f6fab,color:#1b1b1b
+    class trace,profile,weather,prices data
+    class workload,gpu,cooling,cost,forecast model
+    class planner,sim core
+    class metrics,report out
+    style inputs fill:#f7f8fa,stroke:#c3ccd6,color:#1b1b1b
+    style models fill:#f7f9f7,stroke:#b9cdb9,color:#1b1b1b
+```
+
 ## Packages (`src/heatshift/`)
 
 | Package | Role | Main modules |
@@ -112,6 +164,12 @@ forecasts in place of the true inputs, and advances the simulator one hour at a 
 OpenAPI documentation is served at `/api/docs`.
 
 ## Dashboard (`ui/`)
+
+The dashboard shows every result next to the labels it carries. Choose a site and a carbon price; each price is a separate simulated week, so nothing on screen is interpolated.
+
+![HeatShift dashboard: Phoenix at a carbon price of $0, with the labels, the summary tiles, every policy against the baseline and the carbon-price what-if](images/dashboard-overview.png)
+
+![HeatShift dashboard in dark mode: The Dalles at a carbon price of $100, with the week hour by hour](images/dashboard-week-dark.png)
 
 React + TypeScript (Vite), Tailwind CSS with shadcn/ui-style components on Radix, Recharts and
 TanStack Query (D60). `src/lib/api.ts` types the API; `src/lib/queries.ts` holds one query hook
