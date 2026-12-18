@@ -1,0 +1,93 @@
+# Cooling model parameters (engine/cooling.py; method in docs/method.md, decisions D44).
+# A simplified single-facility model. Each value gives its source or is marked ASSUMPTION.
+# Abbreviations used below:
+#   FEMP 2024  = US DOE FEMP / NREL, "Best Practices Guide for Energy-Efficient Data Center
+#                Design", rev. July 2024,
+#                https://www.energy.gov/sites/default/files/2024-07/best-practice-guide-data-center-design.pdf
+#   ACEEE 2026 = Becker, Sickinger, VanGeet et al., "Data Center High-Temperature Liquid
+#                Cooling and Heat Reuse Techno-Economic Study", ACEEE 2026, Table 2
+#                (values labelled "engineering estimates" there),
+#                https://www.aceee.org/wp-content/uploads/2026/08/data-center-high-temperature-liquid-cooling-and-heat.pdf
+#   ASHRAE TG  = ASHRAE TC 9.9 Thermal Guidelines for Data Processing Environments
+
+[psychrometrics]
+# Magnus formula over water, e_w(t) = 6.112 exp(17.62 t / (243.12 + t)) hPa, valid -45 to 60 C:
+# WMO-No. 8 (CIMO Guide, 2018 ed.), Vol. I, Ch. 4, Annex 4.B, eq. 4.B.1.
+magnus_a = 17.62
+magnus_b_c = 243.12
+magnus_c0_hpa = 6.112
+# Standard sea-level pressure. Stull's (2011) wet-bulb fit is made at this pressure (NCAR NCL
+# wetbulb_stull documentation). Site altitude is ignored (Phoenix is ~340 m): a limitation.
+pressure_hpa = 1013.25
+# Specific heat of dry air: ASHRAE Handbook - Fundamentals, Ch. 1 (moist-air enthalpy
+# h = 1.006 t + W (2501 + 1.86 t), kJ/kg).
+air_cp_kj_per_kg_k = 1.006
+# Standard air density, 1.204 kg/m3 (0.075 lb/ft3), used to turn airflow (cfm) into heat.
+air_density_kg_per_m3 = 1.204
+# Latent heat of vaporisation of water at 30 C: NIST Chemistry WebBook, saturation table
+# (h_vap - h_liq = 2429.8 kJ/kg). 3600 / 2429.8 = 1.48 litres evaporated per kWh of heat.
+latent_heat_kj_per_kg = 2429.8
+
+[facility]
+# "evaporative": air-side economiser + direct evaporative + chiller with cooling tower (brief).
+# "dry_cooler": air-side economiser + chiller rejecting heat through a dry cooler (no water).
+type = "evaporative"
+
+[air]
+# ASSUMPTION: supply-air setpoint inside the ASHRAE recommended range of 18-27 C
+# (ASHRAE TG 5th ed. 2021, as reproduced in FEMP 2024, Table 3-1), 2 K below its top.
+supply_c = 25
+# ASSUMPTION: server air temperature rise, 11 K (20 F). FEMP 2024 p.10: the rise "can range from
+# 10 F to more than 40 F".
+server_delta_t_k = 11
+# Highest dew point allowed for supply air: 17 C, the class A1 ALLOWABLE maximum
+# (ASHRAE TG 4th ed., Table 2.1 as corrected by the 2015 errata: A1 "-12 C DP and 8% rh to
+# 17 C DP and 80% rh"). Outside air with a higher dew point is not used, and evaporation may
+# not push the supply air above it. The recommended range ends at 15 C DP; hyperscale sites
+# often run in the wider A2 envelope (LBNL 2024, Table 4.3). Not re-checked against the 5th ed.
+max_dew_point_c = 17
+
+[evaporative]
+# Saturation effectiveness of direct evaporative media. Brief: ~0.85. ASHRAE Handbook - HVAC
+# Systems and Equipment (2016), Ch. 41: rigid media "varies from 70 to over 95%".
+effectiveness = 0.85
+# Cooling water cycles of concentration. US DOE FEMP water BMP #10: "Many systems operate at two
+# to four cycles of concentration". Make-up = evaporation x CoC / (CoC - 1) (FEMP/PNNL cooling
+# tower fact sheet: blowdown = evaporation / (CoC - 1)). Applied to evaporative media too (brief).
+cycles_of_concentration = 3
+
+[chiller]
+# Chilled-water supply: FEMP 2024 p.16, data centers can use "water supply temperature of 55 F
+# or higher" (12.8 C).
+chilled_water_c = 12.8
+# Cooling-tower approach (condenser water above wet-bulb): 7 F = 3.9 K. FEMP 2024 p.17 ("a 5 F
+# to 7 F approach cooling tower plant"); ACEEE 2026 ("Approach to wet bulb, including HX: 7 F").
+tower_approach_k = 3.9
+# Dry-cooler approach (fluid above dry-bulb): 20 F = 11.1 K. ACEEE 2026 ("about 11 C (20 F) for
+# the dry cooler"); one source only.
+dry_cooler_approach_k = 11.1
+# COP = carnot_fraction x Carnot COP(chilled water, condenser water). Calibrated so that a
+# water-cooled centrifugal chiller meets the FEMP minimum full-load efficiency of 0.501 kW/ton
+# (>= 600 tons; FEMP "Purchasing Energy-Efficient Electric Chillers", Oct 2024; COP 7.02) at
+# AHRI 550/590 standard rating conditions, 44 F (6.7 C) leaving chilled water and 85 F (29.4 C)
+# entering condenser water (Trane application manual SYS-APM001-EN; ASHRAE 90.1-2019
+# addendum y). Carnot COP there = 279.8 / 22.8 = 12.29, so the fraction is 7.02 / 12.29 = 0.57.
+# The same water-cooled chiller is assumed in the dry-cooler facility (closed condenser loop).
+carnot_fraction = 0.57
+# ASSUMPTION: cap on COP when the lift is small (the Carnot formula grows without bound).
+cop_max = 10
+
+[auxiliary]
+# Air-handler fan efficiency: FEMP 2024 p.31 airflow efficiency "Standard 1.25 W/cfm, Good 0.75,
+# Better 0.5". We use "Better". With the temperature rise above this is ~0.08 kW per kW IT.
+fan_w_per_cfm = 0.5
+# Cooling tower fans + pumps per kW of heat rejected: ACEEE 2026 ("0.02 kWe/kWt").
+tower_kw_per_kw_rejected = 0.02
+# Dry-cooler fans per kW of heat rejected: ACEEE 2026 ("0.045 kWe/kWt").
+dry_cooler_kw_per_kw_rejected = 0.045
+
+[electrical]
+# UPS efficiency: FEMP 2024 p.24, "95% or higher in 2023"; LBNL 2024 report Table 4.3: 90-99% for
+# hyperscale and AI. Losses = 1/0.95 - 1 = 5.3% of IT energy. PDU and transformer losses are
+# not modelled (no verified source): a limitation.
+ups_efficiency = 0.95
