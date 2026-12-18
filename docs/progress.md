@@ -177,3 +177,13 @@ README block, both generated.
   fallbacks; tests cover each rule. Only simulated combinations can be picked.
 - Checked in light and dark mode and at phone width (390 px); screenshots regenerated with
   `make screenshots`.
+
+## README reordered (2026-12-18)
+
+- README in the owner's order: problem, solution, real-life example, how it works (with the
+  terms used), what makes HeatShift different, results (with what is real and simulated, how it
+  was checked and the limitations), dashboard, technical architecture, installation, references
+  and licence. The status note is dropped; the labels stay in the generated results block and
+  the real/simulated table. The results block is unchanged.
+- The README's dashboard screenshot is now the dark theme; docs/architecture.md also shows the
+  whole page in the light theme (`make screenshots`).

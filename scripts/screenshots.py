@@ -30,8 +30,8 @@ CANDIDATES = (
 )
 # (file, query string, theme, width, height)
 VIEWS = (
-    ("dashboard-overview.png", "site=phoenix&carbon=0&share=0.3", "light", 1440, 2350),
-    ("dashboard-dark.png", "site=the_dalles&carbon=0&share=0.3", "dark", 1440, 4100),
+    ("dashboard-overview.png", "site=phoenix&carbon=0&share=0.3", "dark", 1440, 2350),
+    ("dashboard-full.png", "site=the_dalles&carbon=0&share=0.3", "light", 1440, 4100),
 )
 
 

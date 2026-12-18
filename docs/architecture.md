@@ -182,9 +182,9 @@ with every detailed chart still one click away. From the top:
    the week hour by hour, the placeholder GPU curves, forecasts, sensitivity runs, sources),
    folded away; each loads its data when opened.
 
-![HeatShift dashboard: Phoenix, with the four headline results, the labels they carry and one day hour by hour](images/dashboard-overview.png)
+![HeatShift dashboard in dark mode: Phoenix, with the four headline results, the labels they carry and one day hour by hour](images/dashboard-overview.png)
 
-![HeatShift dashboard in dark mode: The Dalles, the whole page with the expert sections folded](images/dashboard-dark.png)
+![HeatShift dashboard in light mode: The Dalles, the whole page with the expert sections folded](images/dashboard-full.png)
 
 Every number comes from the API. Sentences that make a claim are chosen from the data in
 `src/lib/story.ts` (tested in `story.test.ts`): the headline, the day's heading and "planning
