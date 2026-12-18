@@ -22,6 +22,7 @@ import pandas as pd
 from fastapi import APIRouter, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from heatshift import __version__, paths
@@ -226,4 +227,10 @@ def create_app(results_dir: Path | None = None, ui_dir: Path | None = None) -> F
 
     if (dist := _ui_dir(ui_dir)) is not None:
         app.mount("/", StaticFiles(directory=dist, html=True), name="ui")
+    else:
+
+        @app.get("/", include_in_schema=False)
+        def root() -> RedirectResponse:
+            return RedirectResponse("/api/docs")
+
     return app

@@ -3,12 +3,12 @@
 # so a stub can never be mistaken for a real run.
 
 .DEFAULT_GOAL := help
-.PHONY: help install test lint fmt data profile benchmark forecast report dev clean
+.PHONY: help install test lint fmt check data profile benchmark forecast report api ui-install ui-check ui-build dev demo screenshots clean
 
 UV ?= uv
 
 help:  ## Show this help
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
 install:  ## Create .venv and install the package with dev tools
 	$(UV) sync
@@ -39,8 +39,37 @@ forecast:  ## Re-plan hourly with real forecasts -> results/forecast_*, RESULTS.
 report:  ## Rebuild figures, RESULTS.md and the README results from results/ (no data needed)
 	$(UV) run python -m heatshift.experiments.benchmark --report-only
 
-dev:  ## Run the API and UI dev servers (Phase 6)
-	@echo "make dev: not implemented yet (Phase 6)" >&2; exit 1
+api:  ## Serve the API on http://127.0.0.1:8000 (docs at /api/docs)
+	$(UV) run python -m heatshift.api $(ARGS)
+
+ui-install:  ## Install the dashboard's npm packages (exact versions from package-lock.json)
+	npm --prefix ui ci --no-audit --no-fund
+
+ui-check:  ## Lint, format check, typecheck and test the dashboard (what CI runs)
+	npm --prefix ui run lint
+	npm --prefix ui run format:check
+	npm --prefix ui run typecheck
+	npm --prefix ui test
+
+ui-build:  ## Build the dashboard -> ui/dist (the API serves it at / when present)
+	npm --prefix ui run build
+
+check: lint test ui-check  ## Everything CI checks: Python lint + tests, dashboard lint + tests
+
+dev:  ## API (:8000, reload) and dashboard (:5173, hot reload) together; Ctrl-C stops both
+	@test -d ui/node_modules || npm --prefix ui ci --no-audit --no-fund
+	@$(UV) run python -m heatshift.api --reload & api=$$!; \
+	trap 'kill $$api 2>/dev/null' EXIT INT TERM; \
+	npm --prefix ui run dev
+
+demo:  ## One command: install, build the dashboard, serve both at http://127.0.0.1:8000
+	$(UV) sync --locked
+	npm --prefix ui ci --no-audit --no-fund
+	npm --prefix ui run build
+	$(UV) run python -m heatshift.api
+
+screenshots:  ## Dashboard screenshots -> docs/images/ (needs Chrome; run `make ui-build` first)
+	$(UV) run python scripts/screenshots.py $(ARGS)
 
 clean:  ## Remove caches and build output (keeps data/ and .venv)
 	rm -rf .pytest_cache .ruff_cache build dist

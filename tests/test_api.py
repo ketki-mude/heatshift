@@ -172,6 +172,11 @@ def test_serves_a_built_dashboard(tmp_path):
     assert c.get("/api/health").json()["status"] == "ok"
 
 
+def test_without_a_dashboard_the_root_points_at_the_docs(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/api/docs"
+
+
 def test_missing_results_say_how_to_build_them(tmp_path):
     with pytest.raises(FileNotFoundError, match="make benchmark"):
         create_app(tmp_path)

@@ -34,6 +34,9 @@ make data      # download + validate all inputs (needs .env keys)
 make profile ARGS="--model Qwen/Qwen3-8B --check-only"   # GPU machine only (docs/profiling.md)
 uv run python -m heatshift.engine --site phoenix --load 0.8 --batch-share 0.30   # one scenario
 uv run python -m heatshift.engine.sanity --write   # regenerate the PUE/WUE table in docs/method.md
+make forecast  # Phase 5 rolling-horizon runs (needs make data)
+make check     # Python lint + tests and dashboard lint/format/typecheck/tests (what CI runs)
+make dev       # API on :8000 + dashboard on :5173;  make demo = build and serve both on :8000
 ```
 
 Engine method and parameters: `docs/method.md`. Engine tests check rules (conservation,
