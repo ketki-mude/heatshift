@@ -2,7 +2,8 @@
 
 Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours.
 
-> **Status: Phase 2 (GPU profiler) in progress.** No simulation exists yet and there are no results.
+> **Status: Phase 2 (GPU profiler) built, in review; not yet run on a GPU.** No simulation exists
+> yet and there are no results.
 > Every number that later appears in this README is written by a script, never by hand
 > (see [Results](#results)).
 
@@ -34,8 +35,10 @@ compares it against four other policies on the same traces: run at full power im
   (Open-Meteo), electricity tariffs (OpenEI and published utility tariffs), grid carbon
   (EIA-930), water prices and water stress (WRI Aqueduct). See
   [data/README.md](data/README.md).
-- **GPU profiles:** to be measured with vLLM on a rented A100 80GB (Phase 2). Until then the
-  engine uses a **placeholder** profile, and every chart and table that depends on it says so.
+- **GPU profiles:** the profiler (Phase 2) measures throughput, latency and power across
+  power caps and batch sizes with vLLM on a rented A100 80GB; see
+  [docs/profiling.md](docs/profiling.md). It has not been run yet, so the engine uses a
+  **placeholder** profile, and every chart and table that depends on it says so.
 - **The data center is simulated:** a simplified cooling model, not a real facility. See
   [docs/limitations.md](docs/limitations.md).
 
@@ -61,7 +64,9 @@ cp .env.example .env   # then add your free OpenEI and EIA API keys
 make data       # download, clean and validate all inputs -> data/heatshift.duckdb
 ```
 
-`make profile`, `make benchmark` and `make dev` arrive in Phases 2, 4 and 6.
+On a rented GPU machine, `make profile` runs the power-cap sweep
+([docs/profiling.md](docs/profiling.md)). `make benchmark` and `make dev` arrive in Phases 4
+and 6.
 
 ## Repository layout
 
@@ -76,6 +81,7 @@ src/heatshift/
 config/         model parameters (TOML, each value commented with its source)
 data/           raw/ and processed/ (git-ignored; rebuilt by `make data`)
 docs/           method, limitations, decisions, profiling runbook
+notebooks/      plots of GPU profiles (placeholder or measured)
 results/        benchmark outputs (generated)
 tests/
 ui/             React + TypeScript app
@@ -87,7 +93,7 @@ ui/             React + TypeScript app
 | --- | --- | --- |
 | 0 | Setup: packaging, CI, Makefile, skeleton | Done |
 | 1 | Data pipeline: download, clean, validate, DuckDB | Done |
-| 2 | GPU profiler for vLLM power-cap x batch-size sweeps | In progress |
+| 2 | GPU profiler for vLLM power-cap x batch-size sweeps | Built, in review (not yet run on a GPU) |
 | 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Planned |
 | 4 | Benchmark grid, figures, generated RESULTS.md | Planned |
 | 5 | Forecasting and rolling re-planning | Planned |

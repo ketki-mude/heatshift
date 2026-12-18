@@ -27,7 +27,7 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | # | Topic | Decision |
 | --- | --- | --- |
 | D16 | vLLM install | vLLM stays out of `uv.lock`. Putting it in the `profile` extra grew the lock from 53 to 223 packages (torch included) and its version pins held back core packages on every platform (numpy 2.5 -> 2.4). On the GPU machine, vLLM runs from the official `vllm/vllm-openai` Docker image at a pinned version tag. |
-| D17 | Load generation | The profiler must not need vLLM in our environment. Load comes either from vLLM's benchmark client run inside the vLLM container, or from a small httpx client in `heatshift.profiler`. Chosen in Phase 2. |
+| D17 | Load generation | The profiler must not need vLLM in our environment. Load comes either from vLLM's benchmark client run inside the vLLM container, or from a small httpx client in `heatshift.profiler`. Chosen in Phase 2: the httpx client (D36). |
 | D18 | Power caps | Set with `nvidia-smi` on the host (needs root), not from inside the container. The profiler always restores the original power limit. |
 | D19 | System libraries | LightGBM's OpenMP runtime is installed explicitly: `brew install libomp` on macOS, `libgomp1` in CI on Ubuntu. |
 
@@ -57,6 +57,16 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D34 | Carbon range | Grid carbon is a range. `kg_co2_per_kwh_low` counts EIA's "other" (`OTH`) as zero-carbon; `kg_co2_per_kwh_high` gives it the natural-gas factor. Both are reported, and **any carbon-saving claim uses the bound that gives the smaller saving**. What `OTH` is: EIA defines it only as "all other energy sources", also used to mask generation for confidentiality. In AZPS it is never negative, sits near 30 MWh at night and peaks at about 380 MWh at 19:00–20:00 local, just after solar falls. In 2024 no balancing authority reported storage separately in EIA-930; when AZPS switched to the new storage codes on 19 March 2025, its `OTH` fell to a flat ~30 MW and a battery series appeared (checked in EIA's 2025 Jan–Jun bulk file). So AZPS `OTH` in 2024 was mainly evening battery discharge on top of ~30 MW of steady other generation (an inference from EIA data; EIA does not state it). BPAT `OTH` is flat through the day (~140 MWh), which does not look like storage. |
 | D35 | Power exponent | Keep throughput ~ power^0.4 as the placeholder default. It overstates the throughput lost to capping, so it understates capping savings: the conservative direction. Sensitivity variants at 0.2 and 0.3 are in the `gpu_profile` table (`profile_id` `placeholder_p0.2`, `placeholder_p0.3`; `is_default` marks 0.4), based on the exponents implied by Patel et al. (ASPLOS 2024) and Samsi et al. (arXiv 2310.03003). Real profiling (Phase 2) replaces all three. |
 
+## 2026-12-17: Phase 2 (GPU profiler), proposed for review
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D36 | Load generation | Resolves D17: a small closed-loop httpx client in `heatshift.profiler.loadgen`, not vLLM's benchmark client. It keeps exactly `batch size` requests in flight. It runs in the same process as the NVML sampler, so token timings and energy readings share one clock and one measurement window. It adds no second tool version to pin. Token counts come from vLLM's streamed `usage` (cumulative per chunk), not from counting chunks. |
+| D37 | Workload | Each (cap, batch) point is run twice: `prefill` (1024 prompt tokens, 1 output token) for prefill throughput, and `mixed` (1024 prompt, 256 output) for decode throughput, TTFT, TPOT and power. Prompts are random token ids in [1256, 30000), fresh per request with a fixed seed; output length is forced (`min_tokens` = `max_tokens`, `ignore_eos`); prefix caching is off. Warm-up is discarded (prefill 5 s, mixed 15 s), then measured (20 s, 45 s). Caps run from highest to lowest; 30 s of idle power is recorded first. All values are in `config/profile.toml` and are assumptions, not measurements. |
+| D38 | Power measurement | Average power = NVML total-energy-counter difference over the window / window length. Sampled power (`nvmlDeviceGetPowerUsage`, instantaneous on A100) is kept only as a cross-check. NVML is sampled every 100 ms for temperature, clocks, utilisation, the enforced limit and throttle reasons. vLLM's `/metrics` is polled every 0.5 s to cross-check the client's token counts. Only GPU board power is measured. |
+| D39 | Server pin | `vllm/vllm-openai:v0.35.0`, pinned by digest (`sha256:626d4b15…`, in `config/profile.toml`). Models pinned by Hugging Face commit (Qwen3-8B `b968826d`, Nemotron Nano 9B v2 `6533e8de`; both ungated). The image needs NVIDIA driver ≥ 580 (CUDA 13.2.1), and `--check-only` checks it. Server: BF16, `--max-num-seqs 128`, `--max-model-len 4096`, `--gpu-memory-utilization 0.90`, prefix caching and access logging off. Nemotron adds `--trust-remote-code --mamba-ssm-cache-dtype float32` (brief, model card). vLLM's Nemotron recipe lists H100/H200/B200 as verified, not A100: hence the smoke sweep first. |
+| D40 | Output and safety | Each run writes `profiler_runs/<run_id>/` (git-ignored) after every point: `summary`, `samples`, `requests`, `server_metrics` Parquet files and `metadata.json`, plus `gpu_profile.parquet` for complete runs. Measured rows have `is_synthetic = False`, `profile_id = measured_<run_id>`, `source = heatshift_profiler:<run_id>`. The power limit is restored on normal exit, errors, SIGINT, SIGTERM and SIGHUP; a state file plus `--restore` covers hard kills, and a new sweep will not start while that file exists. |
+
 ### Sensitivity runs agreed so far (to implement in Phase 4)
 
 - Singapore water stress: sub-basin score (0.0, "Low") instead of the country score (D33).
@@ -73,6 +83,20 @@ Project decisions agreed during review. Newest decisions are added at the end.
   describe Singapore's water supply.
 
 ## Open
+
+- **How measured profiles enter the `gpu_profile` table (decide when a run exists).**
+  Proposal: `make data` adds the `gpu_profile.parquet` of each chosen run from
+  `profiler_runs/`. The measured Qwen3-8B profile becomes the default (`is_default`) and the
+  placeholder exponents become sensitivity runs only.
+- **Commit measured summaries? (decide when a run exists).** Leaning towards committing the
+  small files of each final run (`metadata.json`, `summary.parquet`, `gpu_profile.parquet`,
+  kilobytes) so results can be rebuilt without renting a GPU, and not the large raw files
+  (`samples`, `requests`, `server_metrics`).
+- **Measure the 100 W cap?** The placeholder leaves out 100 W because its formula is not
+  credible that low (D30). A measurement there would be real data and adds about 9 minutes of
+  measurement per model (`--caps` accepts it). Default grid: 150–400 W, matching the placeholder.
+- **Nemotron `--max-num-seqs`.** Its model card suggests 64; the sweep needs 128 for batch
+  128. Keep 128 unless the smoke sweep shows problems, then drop batch 128 for Nemotron.
 
 - **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
   summary file so the README charts are reproducible without rerunning the benchmark.
