@@ -18,9 +18,10 @@ project is built; each item says where it applies.
   electricity price and weighted water price (D50). Partial use of outside air is not
   modelled, and carbon does not enter the choice.
 - **Direct evaporative cooling only, with a strict dew-point limit.** Supply air may not exceed a
-  17 °C dew point (ASHRAE A1 allowable). In humid-hot hours (Phoenix's July monsoon) this stops
-  evaporation after a few kelvin, so the chiller often runs alone. Indirect evaporative cooling and
-  the wider A2 envelope, common at large sites, are not modelled.
+  17 °C dew point (ASHRAE A1 allowable) by default. In humid-hot hours (Phoenix's July monsoon)
+  this stops evaporation after a few kelvin, so the chiller often runs alone. The wider A2
+  envelope (21 °C), common at large sites, is a sensitivity run (D51); indirect evaporative
+  cooling is not modelled.
 - **Simple chiller.** COP is a fixed fraction of the Carnot COP, calibrated at one rating point,
   with no part-load curve. The same chiller is assumed with a cooling tower or a dry cooler.
 - **Losses left out.** PDU and transformer losses are not modelled; the UPS has a constant 95%
@@ -58,7 +59,14 @@ project is built; each item says where it applies.
   assigned by a documented rule and marked synthetic. The default rule treats bursts of API
   requests as batch work (D42), which is an assumption about what those bursts are.
 - **Placeholder GPU profile** until real profiling exists (Phase 2). Results that depend on it are
-  labelled. Its power exponent (0.4) is conservative; sensitivity runs use 0.2 and 0.3 (D35).
+  labelled provisional (D53). Its power exponent (0.4) is conservative; the standard benchmark
+  also runs 0.2 and 0.3. Under the placeholder curves HeatShift's mean cap sits close to the
+  lowest modelled cap, 150 W (the "Mean cap" column and the week charts in RESULTS.md), the range
+  where the placeholder is least credible (D30). Almost all of the energy saving needs power caps
+  (RESULTS.md computes the share), so the headline saving stands or falls with the measured
+  profile.
+- **Low cap floor.** Caps below 150 W are not modelled, so savings that a 100 W cap might bring
+  are not counted, and nor are the losses it might cause.
 
 ## Model of costs
 

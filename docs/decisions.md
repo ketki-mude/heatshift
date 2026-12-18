@@ -110,6 +110,7 @@ Chosen by the project owner when approving Phase 3.
 | D51 | Dew-point limit | 17 °C (ASHRAE A1 allowable) stays the default; 21 °C (A2 allowable) is a sensitivity run. |
 | D52 | Host idle power | **Revises D49.** Idle host power is 36% of busy host power (267 W -> 96 W per GPU): Shehabi et al., "2024 United States Data Center Energy Usage Report" (LBNL-2001637, p. 26): "conventional servers idle at 51% of their maximum power in 2014, dropping to 36% in 2023". ASSUMPTION: a whole-server ratio applied to the host part only (no DGX/HGX A100 host idle figure was found in Patel et al. 2024, Splitwise, TAPAS or NVIDIA's datasheet). Idle below busy is the conservative choice for power caps, because capped GPUs keep their hosts busy for longer. Sensitivity runs: 20% (the report's SPEC figure, "idle power fractions at 20-25% in recent years") and 100% (constant host power, the Phase 3 rule). |
 | D53 | Provisional cap results | Every power-cap result is provisional until a measured GPU profile exists. Figures, RESULTS.md, the README and the UI say so, driven by the profile's `is_synthetic` flag (`cap_results_provisional` in the results). RESULTS.md states, from computed numbers, how much of the saving comes from the placeholder curves. The power-exponent sweep (0.2, 0.3, 0.4) is part of the standard benchmark, not only a sensitivity run. |
+| D54 | Committed results | **Resolves the Phase 4 open question.** `results/summary.parquet`, `results/hourly.parquet` (grid and carbon sweep only), `results/meta.json` and `results/figures/` are committed (about 2 MB), so the report, the README, the API and the dashboard can be rebuilt and deployed without the API keys or the data pipeline. `make benchmark` regenerates them from the data; `make report` rebuilds the text and figures from them. `meta.json` keeps source URLs without their query strings. |
 | D55 | Forecasts (Phase 5) | **Revises the brief.** No weather model is trained. Weather forecasts are real archived day-ahead forecasts from Open-Meteo's Previous Runs API (ECMWF IFS 0.25°, `previous_dayN` = issued 24 x N hours before the valid time), for the same sites and week. Electricity prices are known from the tariff (no forecast). Traffic: LightGBM against a seasonal-naive baseline; carbon: seasonal-naive baseline. The planner re-plans every hour (rolling horizon), and the results report how much of the perfect-forecast saving survives. |
 
 ## Deviations from the brief
@@ -139,6 +140,4 @@ Chosen by the project owner when approving Phase 3.
 - **Nemotron `--max-num-seqs`.** Its model card suggests 64; the sweep needs 128 for batch
   128. Keep 128 unless the smoke sweep shows problems, then drop batch 128 for Nemotron.
 
-- **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
-  summary file so the README charts are reproducible without rerunning the benchmark.
 
