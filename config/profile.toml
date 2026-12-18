@@ -1,0 +1,76 @@
+# GPU profiler settings (Phase 2). Read by `make profile` (python -m heatshift.profiler.run_profile).
+# Runbook: docs/profiling.md. Decisions: D16-D18 and D36-D40 in docs/decisions.md.
+# Values here are choices for the measurement, not measurements; each says why.
+
+[server]
+# vLLM runs from the official image at a pinned version (D16). Docker Hub digest of the
+# v0.35.0 tag (released 2026-12-09), read from the Docker Hub API on 2026-12-17.
+image = "vllm/vllm-openai:v0.35.0"
+image_digest = "sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56"
+host = "127.0.0.1"
+port = 8000
+# Server limits shared by both models. max_num_seqs must be >= the largest batch size below.
+max_num_seqs = 128
+max_model_len = 4096           # >= prompt_tokens + output_tokens, with room to spare
+gpu_memory_utilization = 0.90
+dtype = "bfloat16"
+# The v0.35.0 image is built on CUDA 13.2.1, which needs NVIDIA driver branch R580 or newer
+# (CUDA minor-version compatibility; NVIDIA CUDA 13.2.1 release notes; vLLM docs).
+min_driver_major = 580
+
+[[models]]
+name = "Qwen/Qwen3-8B"
+revision = "b968826d9c46dd6066d109eabc6255188de91218"   # Hugging Face commit, checked 2026-12-17
+precision = "bf16"
+extra_args = []
+
+[[models]]
+name = "nvidia/NVIDIA-Nemotron-Nano-9B-v2"
+revision = "6533e8de2c68e4536bf7c411d7a3ce5734111476"   # Hugging Face commit, checked 2026-12-17
+precision = "bf16"
+# Required by this hybrid Mamba-Transformer model (project brief; model card: "add
+# --mamba_ssm_cache_dtype float32 for accurate quality"). The card suggests --max-num-seqs 64;
+# we use 128 for the batch-128 points. vLLM's recipe lists this model as verified on
+# H100/H200/B200, not A100: run --check-only and a short sweep first.
+extra_args = ["--trust-remote-code", "--mamba-ssm-cache-dtype", "float32"]
+
+[sweep]
+# A100 80GB SXM allows 100-400 W (config/gpu_placeholder.toml). Same grid as the placeholder,
+# so measured and placeholder profiles line up. 100 W can be added with --caps.
+caps_w = [400, 350, 300, 250, 200, 150]   # measured in this order (highest first)
+batch_sizes = [1, 8, 16, 32, 64, 128]
+
+[workload]
+# Assumptions, not measurements. 1024 prompt tokens matches the placeholder's ref_prompt_tokens.
+prompt_tokens = 1024
+output_tokens = 256
+# Prompts are random token ids in [low, high), fresh per request. Checked in both tokenizers
+# (Hugging Face tokenizer files at the pinned revisions): Qwen3's special ids are 151643-151668,
+# Nemotron's are 0-999 and its ids 1000-1255 are single-byte tokens, so [1256, 30000) holds
+# ordinary multi-character tokens in both.
+token_id_low = 1256
+token_id_high = 30000
+seed = 20240715
+request_timeout_s = 600
+
+[timing]
+# Seconds. Each point: warmup (discarded), then the measurement window.
+idle_s = 30                # idle power with the model loaded, before the sweep
+cap_settle_s = 10          # after changing the power limit
+point_settle_max_s = 60    # wait up to this long for the server to drain between points
+mixed_warmup_s = 15
+mixed_measure_s = 45
+prefill_warmup_s = 5
+prefill_measure_s = 20
+gpu_sample_interval_s = 0.1    # NVML sampling period (brief: every 100 ms)
+metrics_interval_s = 0.5       # vLLM /metrics polling period
+
+[metrics]
+# vLLM Prometheus metric names (summed over label sets). Checked by --check-only.
+running = "vllm:num_requests_running"
+waiting = "vllm:num_requests_waiting"
+generation_tokens = "vllm:generation_tokens_total"
+prompt_tokens = "vllm:prompt_tokens_total"
+
+[output]
+dir = "profiler_runs"      # git-ignored
