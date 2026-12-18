@@ -27,8 +27,8 @@ fmt:  ## Auto-fix lint issues and format the code
 data:  ## Download, clean and validate all data -> data/processed/*.parquet + data/heatshift.duckdb
 	$(UV) run python -m heatshift.ingestion $(ARGS)
 
-profile:  ## Run the GPU power-cap x batch-size sweep on a GPU machine (Phase 2)
-	@echo "make profile: not implemented yet (Phase 2)" >&2; exit 1
+profile:  ## GPU power-cap x batch sweep on a GPU machine; ARGS="--model ... [--check-only]" (docs/profiling.md)
+	$(UV) run --extra profile python -m heatshift.profiler.run_profile $(ARGS)
 
 benchmark:  ## Run the policy benchmark grid and write results/ (Phase 4)
 	@echo "make benchmark: not implemented yet (Phase 4)" >&2; exit 1

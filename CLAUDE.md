@@ -31,7 +31,11 @@ make test      # uv run pytest
 make lint      # ruff check + ruff format --check (what CI runs)
 make fmt       # auto-fix
 make data      # download + validate all inputs (needs .env keys)
+make profile ARGS="--model Qwen/Qwen3-8B --check-only"   # GPU machine only (docs/profiling.md)
 ```
+
+The profiler changes the GPU power limit and must always restore it (`--restore` after a hard
+kill). vLLM runs only from the Docker image pinned by digest in `config/profile.toml`.
 
 macOS needs `brew install libomp` for LightGBM. Pytest markers: `data` (needs `make data`),
 `gpu` (needs NVIDIA GPU), `slow`.
