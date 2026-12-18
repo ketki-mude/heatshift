@@ -29,7 +29,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libgomp1
 
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv publishes no floating major tag after v7, so pin the release commit.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
