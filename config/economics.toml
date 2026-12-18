@@ -1,0 +1,25 @@
+# Prices that turn energy, water and carbon into the planner's cost (engine/inputs.py; D11, D48).
+
+[carbon]
+# Default carbon price $0, so the cost matches a real electricity + water bill (D11).
+price_usd_per_t = 0.0
+# Bound of the grid-carbon range (D34) used in the planner's cost when the carbon price is not
+# zero. Reported metrics always show both bounds; claims use the less favourable one.
+planning_bound = "high"
+
+[carbon.scenarios]
+# What-if scenario (D11): US EPA, "Report on the Social Cost of Greenhouse Gases" (Nov 2023),
+# Table ES.1: $190 per tonne CO2 for 2020 emissions at a 2.0% near-term discount rate, in 2020
+# dollars (https://www.epa.gov/system/files/documents/2023-12/epa_scghg_2023_report_final.pdf).
+# Table A.5.1 gives $208 (unrounded) for 2024 emissions. Status: Executive Order 14154
+# (20 Jan 2025, Sec. 6) withdrew the interagency estimates as federal policy, and OMB memo
+# M-25-27 (May 2025) says there is no longer a uniform federal estimate. Used here only as a
+# what-if price, not as current US policy.
+epa_scc_2023 = 190
+
+[water]
+# ASSUMPTION (D48): stress weight = offset + slope x WRI Aqueduct baseline water stress score
+# (0-5). With 1 and 1, a litre counts once where stress is low and up to 6x where it is extremely
+# high. It enters only the planner's cost and `weighted_cost_usd`, never the water bill.
+stress_weight_offset = 1.0
+stress_weight_slope = 1.0
