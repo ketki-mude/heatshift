@@ -24,8 +24,8 @@ fmt:  ## Auto-fix lint issues and format the code
 	$(UV) run ruff check --fix .
 	$(UV) run ruff format .
 
-data:  ## Download and clean all data sources into Parquet + DuckDB (Phase 1)
-	@echo "make data: not implemented yet (Phase 1)" >&2; exit 1
+data:  ## Download, clean and validate all data -> data/processed/*.parquet + data/heatshift.duckdb
+	$(UV) run python -m heatshift.ingestion $(ARGS)
 
 profile:  ## Run the GPU power-cap x batch-size sweep on a GPU machine (Phase 2)
 	@echo "make profile: not implemented yet (Phase 2)" >&2; exit 1
