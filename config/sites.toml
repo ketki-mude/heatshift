@@ -1,0 +1,151 @@
+# The three simulated sites (decision D7). Every value carries its source.
+# Prices are before sales tax / GST. Water prices are converted to USD/m3 in code.
+
+# ============================================================================== Phoenix
+[[sites]]
+site_id = "phoenix"
+name = "Phoenix, Arizona"
+latitude = 33.4484
+longitude = -112.0740
+timezone = "America/Phoenix"      # MST all year (no daylight saving)
+climate = "hot, dry"
+
+[sites.tariff]
+kind = "urdb"
+# APS "Extra Large General Service TOU (E-35) Primary", effective 2023-06-01 to 2025-02-28.
+# Chosen rule: the utility's largest-customer time-of-use tariff in force on 2024-07-15
+# (E-35 is for customers >= 3,000 kW, the size of a data-centre site). OpenEI's location lookup
+# for these coordinates returns Arizona Public Service (EIA utility id 803).
+urdb_label = "6557fbbf0a0b393f9801e6e0"
+citation = "Arizona Public Service rate schedule E-35, via OpenEI U.S. Utility Rate Database"
+note = "Primary voltage. Peak 11:00-21:00 on weekdays in summer months per the URDB schedule."
+
+[sites.carbon]
+kind = "eia930"
+eia_ba = "AZPS"   # Arizona Public Service Company balancing authority
+citation = "EIA-930 hourly net generation by fuel type, BA AZPS"
+
+[sites.water]
+# July is "High Season" (Jun-Sep): volume charge $5.26/CCF (inside city; includes the $0.81
+# raw-water component) + environmental charge $0.62/CCF + state WQARF fee $0.0049/CCF.
+price = 5.8849
+unit = "USD_per_ccf"   # 1 CCF = 100 cubic feet = 748 gallons
+source = "phoenix_water_2024"
+title = "City of Phoenix water rates effective 1 March 2024 (High Season)"
+url = "https://web.archive.org/web/20240330112408/https://www.phoenix.gov/waterservicessite/Documents/Rates_Effective_March_2024.pdf"
+licence = "Public rate schedule"
+citation = "City of Phoenix Water Services, Rates Effective March 1, 2024; Environmental charges (rate info page, archived 14 Jul 2024); Utilities Taxes and Fees sheet (25 Sep 2023)"
+note = "July rate used for the whole data window (May is Medium Season at $4.81/CCF). Before 9% tax. Sewer charges excluded."
+
+[sites.aqueduct]
+string_id = "772221-USA.3_1-1628"
+bws_raw = 2.482063336766467
+bws_score = 5.0
+bws_label = "Extremely High (>80%)"
+url = "https://files.wri.org/aqueduct/aqueduct-4-0-water-risk-data.zip"
+licence = "CC-BY-4.0"
+citation = "Kuzma, S. et al. 2023. Aqueduct 4.0: Updated decision-relevant global water risk indicators. Technical Note. WRI. https://doi.org/10.46830/writn.23.00061"
+note = "Sub-basin value from Aqueduct40_baseline_annual_y2023m07d05.csv."
+
+# =========================================================================== The Dalles
+[[sites]]
+site_id = "the_dalles"
+name = "The Dalles, Oregon"
+latitude = 45.5946
+longitude = -121.1787
+timezone = "America/Los_Angeles"  # PDT (UTC-7) throughout the data window
+climate = "mild"
+
+[sites.tariff]
+kind = "urdb"
+# Northern Wasco County PUD "COMMERCIAL PRIMARY SERVICE - Schedule 300" (flat energy rate).
+# OpenEI's location lookup for these coordinates returns this utility (EIA utility id 13788),
+# which has only three URDB entries, all dated 2013.
+urdb_label = "539fb7f0ec4f024bc1dc11c7"
+citation = "Northern Wasco County PUD Schedule 300, via OpenEI U.S. Utility Rate Database"
+note = "URDB entry dates from 2013 ($0.0341/kWh). The PUD's own Schedule 300 energy charge for bills after 1 May 2024 is $0.03780/kWh (~11% higher); see docs/decisions.md."
+
+[sites.carbon]
+kind = "eia930"
+eia_ba = "BPAT"   # Bonneville Power Administration balancing authority
+citation = "EIA-930 hourly net generation by fuel type, BA BPAT"
+
+[sites.water]
+price = 3.61
+unit = "USD_per_1000_gal"
+source = "the_dalles_water_2024"
+title = "City of The Dalles Fee Schedule effective 9 January 2024: commercial water"
+url = "https://ormswd2.synergydcs.com/HPRMWebDrawer/Record/6557416/File/document"
+licence = "Public rate schedule"
+citation = "City of The Dalles Fee Schedule (Resolution 24-001, effective 9 Jan 2024): commercial volume charge $3.61 per 1,000 gallons over 5,000 gallons per month"
+note = "Flat rate (no seasons or tiers), in force until 31 Jan 2025."
+
+[sites.aqueduct]
+string_id = "782300-USA.38_1-1236"
+bws_raw = 0.0059433689005362
+bws_score = 0.0
+bws_label = "Low (<10%)"
+url = "https://files.wri.org/aqueduct/aqueduct-4-0-water-risk-data.zip"
+licence = "CC-BY-4.0"
+citation = "Kuzma, S. et al. 2023. Aqueduct 4.0: Updated decision-relevant global water risk indicators. Technical Note. WRI. https://doi.org/10.46830/writn.23.00061"
+note = "Sub-basin value from Aqueduct40_baseline_annual_y2023m07d05.csv."
+
+# ============================================================================ Singapore
+[[sites]]
+site_id = "singapore"
+name = "Singapore"
+latitude = 1.3521
+longitude = 103.8198
+timezone = "Asia/Singapore"       # UTC+8 all year
+climate = "hot, humid"
+
+[sites.tariff]
+# Non-US site: documented representative tariff (SP Group regulated tariff, read from the
+# tariff table image in the release, "New Tariff (without GST)" column).
+kind = "published_tou"
+tariff_id = "sp_group_htl_2024q3"
+source = "sp_group_htl_2024q3"
+title = "SP Group regulated tariff, High Tension Large (HTL) supplies, 1 Jul - 30 Sep 2024"
+url = "https://www.spgroup.com.sg/about-us/media-resources/news-and-media-releases/Electricity-Tariff-Revision-for-the-Period-1-April-to-30-June-2025"
+licence = "Published tariff (SP Group media release)"
+citation = "SP Group, 'Electricity Tariff Revision for the Period 1 July to 30 Sep 2024' (28 June 2024), table 'Electricity tariffs from 1 July 2024'"
+currency = "SGD"
+peak_cents_per_kwh = 26.83      # 7.00am to 11.00pm
+offpeak_cents_per_kwh = 17.37   # 11.00pm to 7.00am
+peak_start_hour = 7
+peak_end_hour = 23
+fx_local_per_usd = 1.336        # 2024 yearly average
+fx_citation = "U.S. IRS Yearly Average Currency Exchange Rates, Singapore dollar 2024"
+note = "Energy (kWh) charges only, before GST; contracted-capacity charges ($/kW/month) excluded, like US demand charges. Peak/off-peak hours applied every day (the table gives clock hours only). The release URL is mislabelled by SP Group; its text is the Q3 2024 release."
+
+[sites.carbon]
+kind = "published_annual"
+kg_co2_per_kwh = 0.402
+source = "sg_gef_2024"
+title = "Singapore Grid Emission Factor 2024 (average operating margin, EMA)"
+url = "https://www.nccs.gov.sg/singapores-climate-action/mitigation-efforts/power/"
+licence = "Published statistic (Singapore Government)"
+citation = "National Climate Change Secretariat Singapore: Grid Emission Factor 'fallen from 0.409 kgCO2/kWh in 2019 to 0.402 kgCO2/kWh in 2024' (source: Energy Market Authority)"
+note = "Annual average; Singapore does not publish hourly grid carbon intensity."
+
+[sites.water]
+# Tariff S$1.29 + Water Conservation Tax S$0.65 + Waterborne Tax S$1.00 = S$2.94/m3.
+price = 2.94
+unit = "local_per_m3"
+fx_local_per_usd = 1.336
+source = "pub_non_domestic_2024"
+title = "PUB non-domestic potable water price from 1 April 2024"
+url = "https://www.pub.gov.sg/Resources/News-Room/PressReleases/2023/09/Water-price-To-rise-from-April-2024-Government-to-provide-support"
+licence = "Published tariff (PUB press release)"
+citation = "PUB press release 'Water price to rise from April 2024' (Sep 2023): non-domestic potable water, total S$2.94 per m3 from 1 April 2024, before GST"
+note = "Converted at 1.336 SGD/USD (IRS 2024 yearly average)."
+
+[sites.aqueduct]
+string_id = "444055-SGP.3_1-2336"
+bws_raw = 0.0427830572343875
+bws_score = 0.0
+bws_label = "Low (<10%)"
+url = "https://files.wri.org/aqueduct/aqueduct-4-0-water-risk-data.zip"
+licence = "CC-BY-4.0"
+citation = "Kuzma, S. et al. 2023. Aqueduct 4.0: Updated decision-relevant global water risk indicators. Technical Note. WRI. https://doi.org/10.46830/writn.23.00061"
+note = "NOT REPRESENTATIVE: this sub-basin is mostly southern Johor (Malaysia). Aqueduct does not model Singapore's imported water, NEWater or desalination, and WRI's own country ranking gives Singapore no data. See docs/decisions.md."

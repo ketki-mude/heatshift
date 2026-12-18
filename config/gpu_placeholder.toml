@@ -1,0 +1,46 @@
+# ============================================================================================
+#  PLACEHOLDER GPU PROFILE - NOT MEASURED.
+#  Used only until the Phase 2 profiler measures real curves on a rented A100 80GB SXM.
+#  Every row built from this file has is_synthetic = true and source "PLACEHOLDER...",
+#  and every chart, table and UI view that depends on it must say so.
+# ============================================================================================
+
+[gpu]
+name = "NVIDIA A100 80GB SXM4"
+# 400 W: NVIDIA A100 product page / datasheet, "Max Thermal Design Power (TDP)", 80GB SXM column.
+# (HGX A100-80GB custom-thermal SKUs can support up to 500 W; we plan for the standard 400 W board.)
+max_power_limit_w = 400
+# 100 W: nvidia-smi "Min Power Limit" on A100-SXM-80GB (NVIDIA developer forum thread 184219),
+# also NERSC power-capping docs and Patel et al. (POLCA, arXiv 2308.12908): "100W-400W".
+min_power_limit_w = 100
+# ~75 W with a CUDA context held (as a vLLM server does); ~64 W bare. Single-author preprint
+# measurement (Vadari 2026, arXiv 2605.23918, Table 5) - order of magnitude only. Measured in Phase 2.
+idle_power_w = 75
+citation = "NVIDIA A100 datasheet (https://www.nvidia.com/en-us/data-center/a100/); min power limit: NVIDIA forum 184219, NERSC docs; idle: arXiv 2605.23918 (preprint)"
+
+[model]
+name = "Qwen/Qwen3-8B"
+precision = "bf16"   # 8,190,735,360 BF16 parameters (~16.4 GB), Hugging Face API, revision b968826
+
+[placeholder]
+source = "PLACEHOLDER: throughput ~ power^0.4, anchors estimated from A100 specs (not measured)"
+note = "Not measured. Throughput scales as (cap/400 W)^0.4 as specified in the project brief; published A100 inference measurements suggest a smaller exponent (~0.2-0.35, i.e. capping costs less throughput than assumed here). Anchor values are rough estimates from memory-bandwidth and compute limits. Replaced by Phase 2 measurements."
+
+# Power caps to model, W. 100 W (the minimum limit) is left out: the power^0.4 rule is not
+# credible that deep (measurements show throughput falling much faster near 150 W).
+caps_w = [150, 200, 250, 300, 350, 400]
+batch_sizes = [1, 8, 16, 32, 64, 128]
+power_exponent = 0.4
+
+# Anchors at the maximum cap (400 W). Rough estimates, NOT measurements:
+# - decode at batch 1 is memory-bound: reading ~16.4 GB of weights at 2,039 GB/s takes >= 8.0 ms
+#   per token; assume ~1.5x that in practice -> 12 ms.
+tpot_batch1_s_at_max = 0.012
+# - each extra sequence in the batch adds KV-cache reads and compute: +2% TPOT per sequence
+#   (so batch 128 -> ~42 ms/token, ~3,000 tokens/s per GPU).
+tpot_growth_per_extra_seq = 0.02
+# - prefill is compute-bound: 312 TFLOPS BF16 / (2 x 8.19 GFLOP per token) ~ 19,000 tokens/s
+#   peak; assume ~40% utilisation -> 7,500 tokens/s.
+prefill_tokens_per_s_at_max = 7500
+# Prompt length used to express TTFT (TTFT = ref_prompt_tokens / prefill rate, no queueing).
+ref_prompt_tokens = 1024
