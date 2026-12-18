@@ -1,5 +1,5 @@
 // Synthetic API responses for component tests only. These numbers are test inputs, not results.
-import type { Meta, PolicyId, ResultLabel, SummaryRow, WhatIf } from "@/lib/api";
+import type { HourlyRow, Meta, PolicyId, ResultLabel, Rows, SummaryRow } from "@/lib/api";
 
 export const LABELS: ResultLabel[] = [
   {
@@ -24,7 +24,7 @@ export const META: Meta = {
   grid: {
     sites: ["alpha", "beta"],
     peak_loads: [0.8],
-    batch_shares: [0.3],
+    batch_shares: [0.3, 0.55],
     profiles: ["placeholder_p0.4"],
   },
   carbon_sweep_prices: [0, 50],
@@ -34,7 +34,7 @@ export const META: Meta = {
     {
       site_id: "alpha",
       name: "Alpha Town",
-      climate: "hot",
+      climate: "hot, dry",
       timezone: "UTC",
       water_price_usd_per_m3: 1,
       water_stress_score: 1,
@@ -71,25 +71,44 @@ export const META: Meta = {
   forecast_available: false,
 };
 
-/** Rows whose HeatShift energy change encodes the site and price, so tests can tell them apart. */
-export function whatIf(site: string, price: number): WhatIf {
-  const change = -(site === "alpha" ? 10 : 20) - price / 10;
-  const rows = POLICIES.map(
+export const runId = (site: string, price: number, share = 0.3) => `run:${site}:${price}:${share}`;
+
+/** HeatShift's energy change encodes site, price and flexible share, so tests tell them apart. */
+export function energyChange(site: string, price: number, share = 0.3): number {
+  return -(site === "alpha" ? 10 : 20) - price / 10 - (share === 0.3 ? 0 : 20);
+}
+
+export function summaryRows(
+  site: string,
+  price: number,
+  share = 0.3,
+  group = "carbon_sweep",
+): SummaryRow[] {
+  const joint = energyChange(site, price, share);
+  // Other policies save less than HeatShift, in a fixed order.
+  const scale: Record<PolicyId, number> = {
+    baseline: 0,
+    joint: 1,
+    stacked: 0.8,
+    cap_only: 0.6,
+    shift_only: 0.1,
+  };
+  return POLICIES.map(
     (policy) =>
       ({
-        run_id: `run:${site}:${price}`,
-        run_group: "carbon_sweep",
+        run_id: runId(site, price, share),
+        run_group: group,
         site_id: site,
         policy,
         load: 0.8,
-        batch_share: 0.3,
+        batch_share: share,
         profile_id: "placeholder_p0.4",
         power_exponent: 0.4,
         carbon_price_usd_per_t: price,
         facility_kwh: 1000,
         it_kwh: 800,
         cooling_kwh: 150,
-        water_l: 5000,
+        water_l: policy === "joint" ? 4000 : 5000,
         bill_usd: 100,
         weighted_cost_usd: 100,
         carbon_low_kg: 300,
@@ -104,15 +123,55 @@ export function whatIf(site: string, price: number): WhatIf {
         cap_results_provisional: true,
         gpu_profile_is_synthetic: true,
         batch_labels_are_synthetic: true,
-        facility_kwh_vs_baseline_pct: policy === "baseline" ? 0 : change,
+        facility_kwh_vs_baseline_pct: joint * scale[policy],
+        water_l_vs_baseline_pct: policy === "baseline" ? 0 : -25,
+        bill_usd_vs_baseline_pct: policy === "baseline" ? 0 : -3,
+        carbon_low_kg_vs_baseline_pct: policy === "baseline" ? 0 : -2,
+        carbon_high_kg_vs_baseline_pct: policy === "baseline" ? 0 : -4,
       }) as SummaryRow,
   );
-  return {
-    rows,
-    labels: LABELS,
-    count: rows.length,
-    site_id: site,
-    carbon_price: price,
-    run_id: `run:${site}:${price}`,
-  };
+}
+
+export function carbonSweep(): Rows {
+  const rows = META.grid.sites.flatMap((s) =>
+    META.carbon_sweep_prices.flatMap((p) => summaryRows(s, p)),
+  );
+  return { rows, labels: LABELS, count: rows.length };
+}
+
+/**
+ * Two days of hours. Day 1 is hotter (35 °C at 3 PM, coolest at 3 AM). HeatShift holds the waiting
+ * work in the afternoon and runs it at 3 AM; outside air cools the nights of day 0.
+ */
+export function hourly(): Rows<HourlyRow> {
+  const rows: HourlyRow[] = [];
+  for (let hour = 0; hour < 48; hour++) {
+    const h = hour % 24;
+    const peak = 10 * Math.max(0, 1 - Math.abs(h - 15) / 9);
+    const temp = 20 + (hour >= 24 ? 5 : 0) + peak - (h === 3 ? 1 : 0);
+    for (const policy of ["baseline", "joint"] as const) {
+      const joint = policy === "joint";
+      const waiting = joint ? (h === 3 ? 20 : 0) : h === 15 ? 10 : 0;
+      rows.push({
+        policy,
+        hour,
+        ts_local: "",
+        in_week: true,
+        temp_c: temp,
+        rh_pct: 40,
+        cooling_mode: temp < 24 ? "free" : "chiller",
+        pue: 1.2,
+        price_usd_per_kwh: 0.1,
+        carbon_high_kg_per_kwh: 0.4,
+        it_kwh: 10 + waiting / 2 + (joint ? -1 : 0),
+        cooling_kwh: 2,
+        facility_kwh: 12,
+        water_l: 1,
+        interactive_gpu_s: 3600,
+        batch_gpu_s: waiting * 3600,
+        mean_busy_cap_w: joint ? 200 : 400,
+      });
+    }
+  }
+  return { rows, labels: LABELS, count: rows.length };
 }

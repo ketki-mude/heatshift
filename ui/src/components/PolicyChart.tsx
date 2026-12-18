@@ -23,6 +23,7 @@ interface Props {
   rows: SummaryRow[];
   labels: ResultLabel[];
   fetching: boolean;
+  className?: string;
 }
 
 interface BarLabelProps {
@@ -54,7 +55,7 @@ function BarValue({ x = 0, y = 0, width = 0, height = 0, value }: BarLabelProps)
   );
 }
 
-export function PolicyChart({ meta, rows, labels, fetching }: Props) {
+export function PolicyChart({ meta, rows, labels, fetching, className }: Props) {
   const [metric, setMetric] = useState<string>("facility_kwh");
   const metrics = meta.metrics.filter((m) => (METRIC_IDS as readonly string[]).includes(m.id));
   const metricName = metrics.find((m) => m.id === metric)?.name ?? metric;
@@ -111,6 +112,7 @@ export function PolicyChart({ meta, rows, labels, fetching }: Props) {
 
   return (
     <ChartCard
+      className={className}
       title="Every policy against the baseline"
       description="Change over the week against running everything on arrival at full GPU power. Negative is a saving."
       labels={labels}

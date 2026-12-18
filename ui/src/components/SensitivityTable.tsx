@@ -10,6 +10,7 @@ interface Props {
   rows: SummaryRow[];
   defaults: SummaryRow[];
   labels: ResultLabel[];
+  className?: string;
 }
 
 const COLUMNS = [
@@ -20,7 +21,7 @@ const COLUMNS = [
 ] as const;
 
 /** HeatShift (joint) against each run's own baseline, at the default point. */
-export function SensitivityTable({ meta, siteId, rows, defaults, labels }: Props) {
+export function SensitivityTable({ meta, siteId, rows, defaults, labels, className }: Props) {
   const find = (rs: SummaryRow[], policy: string) =>
     rs.find((r) => r.policy === policy && r.site_id === siteId);
   const base = find(defaults, "joint");
@@ -34,7 +35,7 @@ export function SensitivityTable({ meta, siteId, rows, defaults, labels }: Props
   const misses = (hs?: SummaryRow, b?: SummaryRow) =>
     `${rate(hs?.interactive_miss_pct)} (${rate(b?.interactive_miss_pct)})`;
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <div>
           <CardTitle>Sensitivity: change one assumption at a time</CardTitle>

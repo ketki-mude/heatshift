@@ -1,166 +1,174 @@
 import { useEffect, useState } from "react";
-import type { Meta } from "@/lib/api";
-import { carbonPrice } from "@/lib/format";
-import {
-  useCarbonSweep,
-  useForecast,
-  useGrid,
-  useHourly,
-  useMeta,
-  useSensitivity,
-  useWhatIf,
-} from "@/lib/queries";
+import type { Meta, Site, SummaryRow } from "@/lib/api";
+import { useCarbonSweepAll, useGrid, useHourlyMany, useMeta } from "@/lib/queries";
 import { pick, readSelection, writeSelection } from "@/lib/selection";
-import { CarbonPriceControl } from "./components/CarbonPriceControl";
-import { CarbonSweepChart } from "./components/CarbonSweepChart";
-import { ExponentChart } from "./components/ExponentChart";
-import { ForecastPanel } from "./components/ForecastPanel";
-import { KpiTiles } from "./components/KpiTiles";
-import { LabelBanner } from "./components/LabelBanner";
-import { PolicyChart } from "./components/PolicyChart";
-import { SensitivityTable } from "./components/SensitivityTable";
-import { SiteFilter } from "./components/SiteFilter";
-import { Sources } from "./components/Sources";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { WeekChart } from "./components/WeekChart";
+import { coolingShares, headline, type Pair, pairOf, simulated } from "@/lib/story";
+import { Cities } from "./components/story/Cities";
+import { DayStory } from "./components/story/DayStory";
+import { Experts } from "./components/story/Experts";
+import { PageFooter, SiteNav } from "./components/story/Frame";
+import { Hero } from "./components/story/Hero";
+import { Together } from "./components/story/Together";
+import { TryIt } from "./components/story/TryIt";
 import { Card, CardDescription, CardTitle } from "./components/ui/card";
 
-const REPO = "https://github.com/ketki-mude/heatshift";
+function Problem({ title, message }: { title: string; message: string }) {
+  return (
+    <Card role="alert">
+      <CardTitle>{title}</CardTitle>
+      <CardDescription>{message}</CardDescription>
+    </Card>
+  );
+}
 
 export default function App() {
   const meta = useMeta();
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">HeatShift</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-2">
-            Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours. A
-            simulated inference cluster at three sites over one week, every policy run on the same
-            traffic, weather, prices and grid carbon.
-          </p>
-        </div>
-        <nav className="flex items-center gap-1">
-          <a
-            className="rounded-md px-2.5 py-1.5 text-sm text-ink-2 hover:bg-wash hover:text-ink"
-            href={REPO}
-          >
-            Code and method
-          </a>
-          <ThemeToggle />
-        </nav>
-      </header>
-      {meta.isPending && <p className="text-sm text-ink-2">Loading results…</p>}
-      {meta.isError && (
-        <Card role="alert">
-          <CardTitle>The results could not be loaded</CardTitle>
-          <CardDescription>{meta.error.message}</CardDescription>
-        </Card>
-      )}
-      {meta.data && <Dashboard meta={meta.data} />}
+    <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-30 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow"
+      >
+        Skip to content
+      </a>
+      <SiteNav />
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 py-10 md:px-8 md:py-14"
+      >
+        {meta.isPending && <p className="text-sm text-ink-2">Loading results…</p>}
+        {meta.isError && (
+          <Problem title="The results could not be loaded" message={meta.error.message} />
+        )}
+        {meta.data && <Story meta={meta.data} />}
+      </main>
+      <PageFooter labels={meta.data?.labels ?? []} />
     </div>
   );
 }
 
-function Dashboard({ meta }: { meta: Meta }) {
+/** Rows of one carbon price, grouped by site. */
+function bySite(rows: SummaryRow[], price: number): Map<string, SummaryRow[]> {
+  const out = new Map<string, SummaryRow[]>();
+  for (const r of rows) {
+    if (r.carbon_price_usd_per_t !== price) continue;
+    out.set(r.site_id, [...(out.get(r.site_id) ?? []), r]);
+  }
+  return out;
+}
+
+function Story({ meta }: { meta: Meta }) {
   const siteOrder = meta.grid?.sites ?? meta.sites.map((s) => s.site_id);
   const sites = siteOrder
     .map((id) => meta.sites.find((s) => s.site_id === id))
-    .filter((s) => s !== undefined);
+    .filter((s): s is Site => s !== undefined);
   const prices = meta.carbon_sweep_prices;
-  const initial = readSelection();
-  const [siteId, setSiteId] = useState(() => pick(initial.site, siteOrder, siteOrder[0] ?? ""));
-  const [price, setPrice] = useState(() => pick(initial.carbon, prices, prices[0] ?? 0));
-  useEffect(() => writeSelection({ site: siteId, carbon: price }), [siteId, price]);
+  const defaultShare = meta.default.batch_share;
+  const shares = meta.grid?.batch_shares?.length ? meta.grid.batch_shares : [defaultShare];
+  const defaultPrice = prices.includes(0) ? 0 : (prices[0] ?? 0);
 
-  const site = meta.sites.find((s) => s.site_id === siteId);
-  const whatif = useWhatIf(siteId, price);
-  const sweep = useCarbonSweep(siteId);
-  const hourly = useHourly(whatif.data?.run_id);
-  const grid = useGrid(siteId, meta.default.peak_load, meta.default.batch_share);
-  const sensitivity = useSensitivity();
-  const forecast = useForecast(meta.forecast_available);
+  // The view opens on the URL's selection when it was simulated, otherwise on the default.
+  const [initial] = useState(() => {
+    const s = readSelection();
+    const share = pick(s.share, shares, defaultShare);
+    const price = pick(s.carbon, prices, defaultPrice);
+    return {
+      site: pick(s.site, siteOrder, siteOrder[0] ?? ""),
+      share,
+      price: simulated(share, price, defaultShare, defaultPrice) ? price : defaultPrice,
+    };
+  });
+  const [siteId, setSiteId] = useState(initial.site);
+  const [share, setShare] = useState(initial.share);
+  const [price, setPrice] = useState(initial.price);
+  useEffect(() => writeSelection({ site: siteId, carbon: price, share }), [siteId, price, share]);
+
+  // The story uses the default runs (default carbon price and flexible share) at every site.
+  const sweep = useCarbonSweepAll();
+  const sweepRows = sweep.data?.rows ?? [];
+  const labels = sweep.data?.labels ?? meta.labels;
+  const defaults = bySite(sweepRows, defaultPrice);
+  const pairs = new Map<string, Pair>();
+  for (const s of sites) {
+    const p = pairOf(defaults.get(s.site_id));
+    if (p) pairs.set(s.site_id, p);
+  }
+  const runOf = (id: string) => defaults.get(id)?.[0]?.run_id;
+  const hourly = useHourlyMany(sites.map((s) => runOf(s.site_id)).filter((x) => x !== undefined));
+  const cooling = new Map(
+    sites.map((s) => {
+      const run = runOf(s.site_id);
+      const h = run ? hourly.get(run) : undefined;
+      return [s.site_id, h ? coolingShares(h.rows) : []] as const;
+    }),
+  );
+
+  // Try it yourself: the sweep (default share) or the flexible-share grid (default price).
+  const otherShare = share !== defaultShare;
+  const grid = useGrid(otherShare ? siteId : undefined, meta.default.peak_load, share);
+  const tryRows = otherShare
+    ? grid.data?.rows.filter(
+        (r) =>
+          r.site_id === siteId &&
+          r.profile_id === meta.default.profile &&
+          r.carbon_price_usd_per_t === defaultPrice,
+      )
+    : sweepRows.filter((r) => r.site_id === siteId && r.carbon_price_usd_per_t === price);
+
+  const site = sites.find((s) => s.site_id === siteId);
+  const siteRun = runOf(siteId);
+  const siteHourly = siteRun ? hourly.get(siteRun) : undefined;
+
+  if (sweep.isError) {
+    return <Problem title="The results could not be loaded" message={sweep.error.message} />;
+  }
+  if (!sweep.data || !site) return <p className="text-sm text-ink-2">Loading results…</p>;
 
   return (
     <>
-      <LabelBanner labels={meta.labels} />
-
-      {/* Filters: one row, above everything they scope. */}
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-end gap-6 border-b border-border bg-page/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
-        <SiteFilter sites={sites} value={siteId} onChange={setSiteId} />
-        <CarbonPriceControl prices={prices} value={price} onChange={setPrice} />
-      </div>
-
-      <section aria-labelledby="kpi-title" className="flex flex-col gap-3">
-        <div>
-          <h2 id="kpi-title" className="text-base font-semibold text-ink">
-            HeatShift against the baseline: {site?.name}, carbon price {carbonPrice(price)}
-          </h2>
-          <p className="text-sm text-ink-2">
-            {site?.climate} climate. Busiest 5 minutes at {Math.round(meta.default.peak_load * 100)}
-            % of safe capacity, {Math.round(meta.default.batch_share * 100)}% of the work flexible
-            (default point of the benchmark).
-          </p>
-        </div>
-        {whatif.isError && <p role="alert">{whatif.error.message}</p>}
-        {whatif.data && <KpiTiles rows={whatif.data.rows} />}
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        {whatif.data && (
-          <PolicyChart
-            meta={meta}
-            rows={whatif.data.rows}
-            labels={whatif.data.labels}
-            fetching={whatif.isPlaceholderData}
-          />
-        )}
-        {sweep.data && (
-          <CarbonSweepChart
-            meta={meta}
-            rows={sweep.data.rows}
-            labels={sweep.data.labels}
-            price={price}
-            fetching={sweep.isPlaceholderData}
-          />
-        )}
-      </div>
-
-      {hourly.data && site && (
-        <WeekChart
+      <Hero
+        meta={meta}
+        sites={sites}
+        siteId={siteId}
+        onSite={setSiteId}
+        pair={pairs.get(siteId)}
+        headline={headline([...pairs.values()])}
+        labels={labels}
+      />
+      {siteHourly ? (
+        <DayStory
+          key={siteId}
           meta={meta}
-          rows={hourly.data.rows}
-          labels={hourly.data.labels}
-          siteName={site.name}
-          fetching={hourly.isPlaceholderData}
+          site={site}
+          rows={siteHourly.rows}
+          labels={siteHourly.labels}
         />
+      ) : (
+        <p className="text-sm text-ink-2">Loading the hour-by-hour results…</p>
       )}
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        {grid.data && (
-          <ExponentChart
-            meta={meta}
-            rows={grid.data.rows}
-            labels={grid.data.labels}
-            fetching={grid.isPlaceholderData}
-          />
-        )}
-        {forecast.data && (
-          <ForecastPanel meta={meta} forecast={forecast.data} siteId={siteId} price={price} />
-        )}
-      </div>
-
-      {sensitivity.data && (
-        <SensitivityTable
-          meta={meta}
-          siteId={siteId}
-          rows={sensitivity.data.rows}
-          defaults={sensitivity.data.default}
-          labels={sensitivity.data.labels}
-        />
-      )}
-
-      <Sources meta={meta} />
+      <Cities sites={sites} siteId={siteId} onSite={setSiteId} pairs={pairs} cooling={cooling} />
+      <Together meta={meta} site={site} rows={defaults.get(siteId) ?? []} labels={labels} />
+      <TryIt
+        site={site}
+        shares={shares}
+        prices={prices}
+        defaultShare={defaultShare}
+        defaultPrice={defaultPrice}
+        share={share}
+        price={price}
+        onShare={setShare}
+        onPrice={setPrice}
+        rows={tryRows}
+        labels={otherShare ? (grid.data?.labels ?? labels) : labels}
+        fetching={otherShare && grid.isFetching}
+      />
+      <Experts
+        meta={meta}
+        site={site}
+        price={otherShare ? defaultPrice : price}
+        sweep={sweepRows.filter((r) => r.site_id === siteId)}
+        labels={labels}
+      />
     </>
   );
 }

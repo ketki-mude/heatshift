@@ -17,3 +17,22 @@ export const POLICY_HELP: Record<PolicyId, string> = {
   stacked: "Timing plan and cap plan made separately, then combined.",
   joint: "Plans power caps and timing together (HeatShift).",
 };
+
+/** Plain names for the story page (the expert charts keep the API's names). */
+export const PLAIN_NAME: Record<PolicyId, string> = {
+  joint: "HeatShift (both, planned together)",
+  stacked: "Both, planned separately",
+  cap_only: "Lower GPU power only",
+  shift_only: "Move jobs in time only",
+  baseline: "Normal data center",
+};
+
+/** Marker colour per site (always beside the site's name): fixed by site, never by order. */
+export function siteColor(siteId: string): string {
+  const known: Record<string, string> = {
+    phoenix: "var(--site-phoenix)",
+    the_dalles: "var(--site-the-dalles)",
+    singapore: "var(--site-singapore)",
+  };
+  return known[siteId] ?? "var(--ink-2)";
+}

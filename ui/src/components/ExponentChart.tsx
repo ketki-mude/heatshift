@@ -20,10 +20,11 @@ interface Props {
   rows: SummaryRow[];
   labels: ResultLabel[];
   fetching: boolean;
+  className?: string;
 }
 
 /** How much of the saving depends on the placeholder GPU curve's shape. */
-export function ExponentChart({ meta, rows, labels, fetching }: Props) {
+export function ExponentChart({ meta, rows, labels, fetching, className }: Props) {
   const exponents = [...new Set(rows.map((r) => r.power_exponent))].sort((a, b) => a - b);
   const data = exponents.map((e) => {
     const point: Record<string, number | string> = { exponent: `Exponent ${e}` };
@@ -64,6 +65,7 @@ export function ExponentChart({ meta, rows, labels, fetching }: Props) {
 
   return (
     <ChartCard
+      className={className}
       title="How much rests on the placeholder GPU curve"
       description="Facility energy against the baseline for three placeholder GPU profiles: throughput grows with power raised to the exponent. A lower exponent means a power cap costs less speed. None of the three is measured."
       labels={labels}

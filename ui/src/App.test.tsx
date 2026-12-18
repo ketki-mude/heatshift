@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import { META, whatIf } from "./test/fixtures";
+import { HEADLINE } from "./lib/story";
+import { carbonSweep, hourly, META, summaryRows } from "./test/fixtures";
 
 type Handler = (url: URL) => unknown;
 
@@ -31,8 +32,14 @@ function api(url: URL): unknown {
   switch (url.pathname) {
     case "/api/meta":
       return META;
-    case "/api/whatif":
-      return whatIf(p.get("site_id") ?? "", Number(p.get("carbon_price")));
+    case "/api/carbon-sweep":
+      return carbonSweep();
+    case "/api/hourly":
+      return hourly();
+    case "/api/summary": {
+      const rows = summaryRows(p.get("site_id") ?? "", 0, Number(p.get("batch_share")), "grid");
+      return { rows, labels: [], count: rows.length };
+    }
     case "/api/sensitivity":
       return { ...empty, default: [], runs: {} };
     default:
@@ -49,48 +56,92 @@ function renderApp() {
   );
 }
 
+const hero = () => screen.getByRole("region", { name: HEADLINE });
+const tryIt = () => screen.getByRole("region", { name: "Try it yourself" });
+
 beforeEach(() => window.history.replaceState(null, "", "/"));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("dashboard", () => {
-  it("shows the served values and the labels the results carry", async () => {
+describe("story page", () => {
+  it("shows the served results and the labels they carry", async () => {
     mockApi(api);
     renderApp();
-    expect(await screen.findByText("−10.0%")).toBeInTheDocument(); // alpha at $0
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    expect(within(hero()).getByText("−10.0%")).toBeInTheDocument(); // alpha, default run
+    expect(within(hero()).getByText("4,000 litres instead of 5,000 this week")).toBeInTheDocument();
     expect(screen.getByText("PROVISIONAL")).toBeInTheDocument();
     expect(screen.getByText("SIMULATED")).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(
+      "Simulated results · estimated GPU data until a real GPU is measured",
+    );
   });
 
-  it("asks the API for the chosen carbon price and shows its result", async () => {
-    const calls = mockApi(api);
-    renderApp();
-    await screen.findByText("−10.0%");
-    const slider = screen.getByRole("slider", { name: "Carbon price" });
-    slider.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(await screen.findByText("−15.0%")).toBeInTheDocument(); // alpha at $50
-    expect(
-      calls.some(
-        (u) => u.pathname === "/api/whatif" && u.searchParams.get("carbon_price") === "50",
-      ),
-    ).toBe(true);
-    expect(window.location.search).toContain("carbon=50");
-  });
-
-  it("switches site", async () => {
+  it("switches site from the top of the page and from the city cards", async () => {
     mockApi(api);
     renderApp();
-    await screen.findByText("−10.0%");
-    await userEvent.click(screen.getByRole("radio", { name: "Beta City" }));
-    expect(await screen.findByText("−20.0%")).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    await userEvent.click(within(hero()).getByRole("radio", { name: "Beta City" }));
+    expect(within(hero()).getByText("−20.0%")).toBeInTheDocument();
+    expect(window.location.search).toContain("site=beta");
+    await userEvent.click(screen.getByRole("button", { name: "Alpha Town" }));
+    expect(within(hero()).getByText("−10.0%")).toBeInTheDocument();
   });
 
-  it("opens on the view in the URL, ignoring prices that were not simulated", async () => {
-    window.history.replaceState(null, "", "/?site=beta&carbon=60");
+  it("tells the day hour by hour from the served hours", async () => {
+    mockApi(api);
+    renderApp();
+    // The hotter day opens at its hottest hour, when HeatShift holds the waiting work.
+    expect(
+      await screen.findByRole("heading", {
+        name: "Watch one day: HeatShift moves work away from the hottest hours",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Tue 16 (hottest)" })).toBeChecked();
+    expect(screen.getByText("Holding jobs that can wait, GPUs at 200 W")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Coolest hour: 3 AM/ }));
+    expect(screen.getByText("Running jobs that can wait, GPUs at 200 W")).toBeInTheDocument();
+    const slider = screen.getByRole("slider", { name: "Hour of day" });
+    expect(slider).toHaveAttribute("aria-valuetext", "3 AM");
+  });
+
+  it("asks the API only for simulated combinations in Try it yourself", async () => {
     const calls = mockApi(api);
     renderApp();
-    expect(await screen.findByText("−20.0%")).toBeInTheDocument(); // beta at $0
-    expect(calls.every((u) => u.searchParams.get("carbon_price") !== "60")).toBe(true);
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    await userEvent.click(within(tryIt()).getByRole("radio", { name: "$50 per tonne" }));
+    expect(within(tryIt()).getByText("−15.0%")).toBeInTheDocument(); // alpha at $50
+    expect(window.location.search).toContain("carbon=50");
+    // A carbon price was simulated only at the default flexible share.
+    expect(within(tryIt()).getByRole("radio", { name: "55% of the work" })).toBeDisabled();
+
+    await userEvent.click(within(tryIt()).getByRole("radio", { name: "No price" }));
+    await userEvent.click(within(tryIt()).getByRole("radio", { name: "55% of the work" }));
+    expect(await within(tryIt()).findByText("−30.0%")).toBeInTheDocument(); // alpha, 55%
+    expect(within(tryIt()).getByRole("radio", { name: "$50 per tonne" })).toBeDisabled();
+    expect(
+      calls.some(
+        (u) => u.pathname === "/api/summary" && u.searchParams.get("batch_share") === "0.55",
+      ),
+    ).toBe(true);
+  });
+
+  it("opens on the view in the URL, ignoring combinations that were not simulated", async () => {
+    window.history.replaceState(null, "", "/?site=beta&carbon=50&share=0.55");
+    mockApi(api);
+    renderApp();
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    expect(within(hero()).getByText("−20.0%")).toBeInTheDocument();
+    expect(within(tryIt()).getByRole("radio", { name: "No price" })).toBeChecked();
+    expect(await within(tryIt()).findByText("−40.0%")).toBeInTheDocument(); // beta, 55%, $0
+  });
+
+  it("loads an expert chart only when its section is opened", async () => {
+    mockApi(api);
+    renderApp();
+    await screen.findByRole("heading", { level: 1, name: HEADLINE });
+    expect(screen.queryByText("Every policy against the baseline")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Every approach against a normal data center"));
+    expect(await screen.findByText("Every policy against the baseline")).toBeInTheDocument();
   });
 
   it("says so when the API cannot be reached", async () => {

@@ -12,6 +12,7 @@ interface Props {
   labels: ResultLabel[];
   siteName: string;
   fetching: boolean;
+  className?: string;
 }
 
 interface Point {
@@ -95,7 +96,7 @@ function Panel({
 }
 
 /** Hour by hour for one site and carbon price: what the facility drew and why. */
-export function WeekChart({ meta, rows, labels, siteName, fetching }: Props) {
+export function WeekChart({ meta, rows, labels, siteName, fetching, className }: Props) {
   const start = meta.analysis_week.start;
   const base = rows.filter((r) => r.policy === "baseline" && r.in_week);
   const hs = new Map(rows.filter((r) => r.policy === "joint").map((r) => [r.hour, r]));
@@ -148,6 +149,7 @@ export function WeekChart({ meta, rows, labels, siteName, fetching }: Props) {
 
   return (
     <ChartCard
+      className={className}
       title={`The week, hour by hour: ${siteName}`}
       description="Site-local time. The 24 hours after the week, when late work can still finish, are not shown. Hover any panel to read all four at that hour."
       labels={labels}

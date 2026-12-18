@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import {
   getJson,
   type Forecast,
@@ -6,7 +6,6 @@ import {
   type Meta,
   type Rows,
   type Sensitivity,
-  type WhatIf,
 } from "./api";
 
 // Results are static for a deployment, so nothing goes stale while the page is open.
@@ -15,36 +14,42 @@ const STATIC = { staleTime: Infinity, gcTime: 30 * 60 * 1000 } as const;
 export const useMeta = () =>
   useQuery({ queryKey: ["meta"], queryFn: () => getJson<Meta>("/meta"), ...STATIC });
 
-export const useWhatIf = (siteId: string | undefined, price: number | undefined) =>
+/** The carbon-price sweep at every site (one small request; the story's default runs are in it). */
+export const useCarbonSweepAll = () =>
   useQuery({
-    queryKey: ["whatif", siteId, price],
-    queryFn: () => getJson<WhatIf>("/whatif", { site_id: siteId, carbon_price: price }),
-    enabled: siteId !== undefined && price !== undefined,
-    placeholderData: keepPreviousData,
+    queryKey: ["carbon-sweep", "all"],
+    queryFn: () => getJson<Rows>("/carbon-sweep"),
     ...STATIC,
   });
 
-export const useCarbonSweep = (siteId: string | undefined) =>
-  useQuery({
-    queryKey: ["carbon-sweep", siteId],
-    queryFn: () => getJson<Rows>("/carbon-sweep", { site_id: siteId }),
-    enabled: siteId !== undefined,
-    placeholderData: keepPreviousData,
-    ...STATIC,
-  });
+const hourlyQuery = (runId: string | null | undefined) => ({
+  queryKey: ["hourly", runId],
+  queryFn: () =>
+    getJson<Rows<HourlyRow>>("/hourly", {
+      run_id: runId ?? undefined,
+      policy: ["baseline", "joint"],
+    }),
+  enabled: !!runId,
+  ...STATIC,
+});
 
 export const useHourly = (runId: string | null | undefined) =>
-  useQuery({
-    queryKey: ["hourly", runId],
-    queryFn: () =>
-      getJson<Rows<HourlyRow>>("/hourly", {
-        run_id: runId ?? undefined,
-        policy: ["baseline", "joint"],
-      }),
-    enabled: !!runId,
-    placeholderData: keepPreviousData,
-    ...STATIC,
+  useQuery({ ...hourlyQuery(runId), placeholderData: keepPreviousData });
+
+/** Hourly baseline and HeatShift rows for several runs, keyed by run id. */
+export function useHourlyMany(runIds: string[]): Map<string, Rows<HourlyRow>> {
+  return useQueries({
+    queries: runIds.map((id) => hourlyQuery(id)),
+    combine: (results) => {
+      const out = new Map<string, Rows<HourlyRow>>();
+      results.forEach((r, i) => {
+        const id = runIds[i];
+        if (r.data && id) out.set(id, r.data);
+      });
+      return out;
+    },
   });
+}
 
 export const useGrid = (siteId: string | undefined, load: number, batchShare: number) =>
   useQuery({

@@ -11,10 +11,11 @@ interface Props {
   forecast: Forecast;
   siteId: string;
   price: number;
+  className?: string;
 }
 
 /** How much of the perfect-forecast saving survives hourly re-planning with real forecasts. */
-export function ForecastPanel({ meta, forecast, siteId, price }: Props) {
+export function ForecastPanel({ meta, forecast, siteId, price, className }: Props) {
   // Forecast runs exist at a few carbon prices only; use the selected one when it was run.
   const fcPrice = forecast.carbon_prices.includes(price) ? price : 0;
   const kept = forecast.kept.filter(
@@ -71,6 +72,7 @@ export function ForecastPanel({ meta, forecast, siteId, price }: Props) {
 
   return (
     <ChartCard
+      className={className}
       title="With real forecasts"
       description={
         <>

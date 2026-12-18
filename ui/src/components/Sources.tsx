@@ -1,6 +1,5 @@
 import type { Meta } from "@/lib/api";
-
-const REPO = "https://github.com/ketki-mude/heatshift";
+import { REPO } from "@/lib/links";
 
 /** Where every input comes from (meta.json, written by the benchmark from the sources table). */
 export function Sources({ meta }: { meta: Meta }) {
@@ -12,8 +11,7 @@ export function Sources({ meta }: { meta: Meta }) {
     return true;
   });
   return (
-    <footer className="mt-4 border-t border-border pt-6 text-xs text-ink-2">
-      <h2 className="mb-2 text-sm font-semibold text-ink">Sources</h2>
+    <div className="text-xs text-ink-2">
       <ul className="grid gap-1.5 md:grid-cols-2">
         {sources.map((s) => (
           <li key={`${s.dataset}-${s.source}`}>
@@ -57,6 +55,6 @@ export function Sources({ meta }: { meta: Meta }) {
         </a>
         .
       </p>
-    </footer>
+    </div>
   );
 }

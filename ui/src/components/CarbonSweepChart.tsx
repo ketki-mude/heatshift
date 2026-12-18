@@ -25,9 +25,10 @@ interface Props {
   labels: ResultLabel[];
   price: number;
   fetching: boolean;
+  className?: string;
 }
 
-export function CarbonSweepChart({ meta, rows, labels, price, fetching }: Props) {
+export function CarbonSweepChart({ meta, rows, labels, price, fetching, className }: Props) {
   const [metric, setMetric] = useState<string>("carbon_high_kg");
   const metrics = meta.metrics.filter((m) => (METRIC_IDS as readonly string[]).includes(m.id));
   const metricName = metrics.find((m) => m.id === metric)?.name ?? metric;
@@ -71,6 +72,7 @@ export function CarbonSweepChart({ meta, rows, labels, price, fetching }: Props)
 
   return (
     <ChartCard
+      className={className}
       title="What if carbon had a price?"
       description={
         <>

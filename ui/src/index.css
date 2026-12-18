@@ -22,6 +22,20 @@
   --series-baseline: #666666;
   --status-warning: #fbb315;
   --focus: #257de0;
+  /* Story page. Accent text and fill are text-contrast steps of the HeatShift blue (≥ 4.5:1). */
+  --accent-ink: #1b64be;
+  --accent-fill: #1b64be;
+  --accent-wash: #eef4fd;
+  --on-accent: #ffffff;
+  --temp-line: #c2410c;
+  --temp-fill: rgba(251, 146, 60, 0.35);
+  --notice-ink: #9a3412;
+  --notice-border: #fdba74;
+  --notice-wash: #fff7ed;
+  /* Site markers (beside the site's name, never alone): palette orange, aqua, violet. */
+  --site-phoenix: #f47230;
+  --site-the-dalles: #00b894;
+  --site-singapore: #6a4ce2;
 }
 
 :root[data-theme="dark"] {
@@ -41,6 +55,18 @@
   --series-baseline: #9c9c9c;
   --status-warning: #fbb315;
   --focus: #338ced;
+  --accent-ink: #84b9f3;
+  --accent-fill: #1b64be;
+  --accent-wash: rgba(51, 140, 237, 0.14);
+  --on-accent: #ffffff;
+  --temp-line: #fb923c;
+  --temp-fill: rgba(251, 146, 60, 0.22);
+  --notice-ink: #fdba74;
+  --notice-border: rgba(253, 186, 116, 0.45);
+  --notice-wash: rgba(253, 186, 116, 0.08);
+  --site-phoenix: #e76624;
+  --site-the-dalles: #00a888;
+  --site-singapore: #9887ef;
 }
 
 @theme inline {
@@ -54,7 +80,27 @@
   --color-wash: var(--wash);
   --color-warning: var(--status-warning);
   --color-focus: var(--focus);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--on-accent);
+  --color-notice-ink: var(--notice-ink);
+  --color-notice-border: var(--notice-border);
+  --color-notice-wash: var(--notice-wash);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+}
+
+/* Folded sections: the native disclosure marker is replaced by a chevron. */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
 }
 
 html,
@@ -92,6 +138,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   * {
     transition: none !important;
     animation: none !important;

@@ -112,6 +112,9 @@ export interface HourlyRow {
   cooling_kwh: number;
   facility_kwh: number;
   water_l: number;
+  /** GPU-seconds spent on interactive work and on work that can wait (batch) in the hour. */
+  interactive_gpu_s?: number;
+  batch_gpu_s?: number;
   mean_busy_cap_w: number | null;
 }
 
