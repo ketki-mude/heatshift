@@ -2,7 +2,7 @@
 
 Heat-aware LLM inference: cap GPU power and shift flexible work to cool, cheap hours.
 
-> **Status: Phase 0 (project setup).** Nothing is implemented yet and there are no results.
+> **Status: Phase 0 (project setup) complete.** Nothing else is implemented yet and there are no results.
 > Every number that later appears in this README is written by a script, never by hand
 > (see [Results](#results)).
 
@@ -46,10 +46,13 @@ No results yet.
 
 ## Quick start
 
-Prerequisites: Python 3.11+ and [uv](https://docs.astral.sh/uv/). On macOS, LightGBM also needs
-the OpenMP runtime: `brew install libomp`.
+Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/), and the OpenMP runtime that
+LightGBM loads at import time.
 
 ```bash
+brew install libomp                        # macOS
+sudo apt-get install libgomp1              # Debian/Ubuntu (usually already present)
+
 make install    # create .venv with the package and dev tools
 make test       # run the tests
 make lint       # ruff checks, as in CI
@@ -80,7 +83,7 @@ ui/             React + TypeScript app
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Setup: packaging, CI, Makefile, skeleton | In review |
+| 0 | Setup: packaging, CI, Makefile, skeleton | Done |
 | 1 | Data pipeline: download, clean, validate, DuckDB | Planned |
 | 2 | GPU profiler for vLLM power-cap x batch-size sweeps | Planned |
 | 3 | Engine: workload, GPU, cooling, planner, policies, simulator, metrics | Planned |
