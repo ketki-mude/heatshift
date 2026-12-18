@@ -43,6 +43,7 @@ def build_sites(ctx: Context, sites: list[dict]) -> pd.DataFrame:
                 "climate": s["climate"],
                 "eia_ba": s["carbon"].get("eia_ba"),
                 "carbon_resolution": "hourly" if s["carbon"]["kind"] == "eia930" else "annual",
+                "tariff_kind": s["tariff"]["kind"],
                 "tariff_id": s["tariff"].get("urdb_label") or s["tariff"].get("tariff_id"),
                 "water_price_usd_per_m3": water_price_usd_per_m3(water),
                 "water_price_source": water["source"],

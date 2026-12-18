@@ -1,7 +1,9 @@
-"""Hourly electricity energy prices per site from time-of-use tariffs.
+"""Hourly electricity energy prices per site from time-of-use or flat tariffs.
 
-US sites: a tariff from the OpenEI Utility Rate Database (URDB), chosen in config/sites.toml.
-Singapore: a published representative tariff entered in config/sites.toml with its citation.
+Phoenix: a tariff from the OpenEI Utility Rate Database (URDB), chosen in config/sites.toml.
+The Dalles: the utility's own 2024 published flat rate (decision D32: a deliberate deviation from
+the brief, because the only URDB entry dates from 2013). Singapore: a published representative
+time-of-use tariff. Hand-entered tariffs carry their citation in config/sites.toml.
 
 Only energy charges ($/kWh) are used. Fixed charges and demand ($/kW) charges are left out of
 the planner on purpose (decision D13). Public holidays are not applied (URDB does not encode them).
@@ -175,6 +177,28 @@ def published_tou_prices(ctx: Context, site: dict, window: Window) -> pd.DataFra
     return price_frame(site, window, period, price, t["tariff_id"], t["source"])
 
 
+def published_flat_prices(ctx: Context, site: dict, window: Window) -> pd.DataFrame:
+    """Flat energy rate entered by hand from a cited publication: one price for every hour."""
+    t = site["tariff"]
+    fx = 1.0 if t["currency"] == "USD" else float(t["fx_local_per_usd"])
+    rate = float(t["rate_per_kwh"]) / fx
+    flat = [[0] * 24 for _ in range(12)]
+    hours = local_hours(window.start, window.end, site["timezone"])
+    period, price = expand_schedule(hours["ts_local"], flat, flat, [rate])
+    ctx.add_source(
+        SourceRecord(
+            dataset="prices",
+            source=t["source"],
+            title=t["title"],
+            url=t["url"],
+            licence=t["licence"],
+            citation=t["citation"],
+            note=f"Flat rate: the same price in every hour (no time-of-use periods). {t['note']}",
+        )
+    )
+    return price_frame(site, window, period, price, t["tariff_id"], t["source"])
+
+
 def build_prices(ctx: Context, cfg: dict, sites: list[dict], window: Window) -> pd.DataFrame:
     frames = []
     for site in sites:
@@ -183,6 +207,8 @@ def build_prices(ctx: Context, cfg: dict, sites: list[dict], window: Window) -> 
             frames.append(urdb_prices(ctx, cfg, site, window))
         elif kind == "published_tou":
             frames.append(published_tou_prices(ctx, site, window))
+        elif kind == "published_flat":
+            frames.append(published_flat_prices(ctx, site, window))
         else:
             raise ValueError(f"{site['site_id']}: unknown tariff kind {kind!r}")
     return pd.concat(frames, ignore_index=True)

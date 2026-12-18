@@ -87,3 +87,28 @@ def test_published_tou_prices_converts_currency(offline_ctx, small_window):
     # Singapore is UTC+8 all year
     row = df.iloc[0]
     assert row["ts_utc"] == row["ts_local"] - pd.Timedelta(hours=8)
+
+
+def test_published_flat_prices_are_the_same_every_hour(offline_ctx, small_window):
+    site = {
+        "site_id": "td",
+        "timezone": "America/Los_Angeles",
+        "tariff": {
+            "kind": "published_flat",
+            "tariff_id": "flat",
+            "source": "flat_src",
+            "title": "t",
+            "url": "u",
+            "licence": "l",
+            "citation": "c",
+            "note": "",
+            "currency": "USD",
+            "rate_per_kwh": 0.0378,
+        },
+    }
+    df = tariffs.published_flat_prices(offline_ctx, site, small_window)
+    assert len(df) == 48
+    assert df["price_usd_per_kwh"].tolist() == pytest.approx([0.0378] * 48)
+    assert (df["tariff_period"] == 0).all()
+    assert set(df["source"]) == {"flat_src"}
+    assert "flat_src" in {r.source for r in offline_ctx.sources}

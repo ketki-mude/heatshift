@@ -57,13 +57,21 @@ timezone = "America/Los_Angeles"  # PDT (UTC-7) throughout the data window
 climate = "mild"
 
 [sites.tariff]
-kind = "urdb"
-# Northern Wasco County PUD "COMMERCIAL PRIMARY SERVICE - Schedule 300" (flat energy rate).
-# OpenEI's location lookup for these coordinates returns this utility (EIA utility id 13788),
-# which has only three URDB entries, all dated 2013.
-urdb_label = "539fb7f0ec4f024bc1dc11c7"
-citation = "Northern Wasco County PUD Schedule 300, via OpenEI U.S. Utility Rate Database"
-note = "URDB entry dates from 2013 ($0.0341/kWh). The PUD's own Schedule 300 energy charge for bills after 1 May 2024 is $0.03780/kWh (~11% higher); see docs/decisions.md."
+# DELIBERATE DEVIATION FROM THE BRIEF (decision D32): the brief takes US tariffs from OpenEI URDB,
+# but OpenEI's only entries for this utility (EIA utility id 13788, returned by OpenEI's location
+# lookup for these coordinates) date from 2013. The utility's own 2024 schedule is used instead.
+# Reference only, not used: URDB 539fb7f0ec4f024bc1dc11c7, "COMMERCIAL PRIMARY SERVICE -
+# Schedule 300" (2013), energy charge $0.0341/kWh.
+kind = "published_flat"
+tariff_id = "nwcpud_schedule300_2024"
+source = "nwcpud_schedule300_2024"
+title = "Northern Wasco County PUD, Primary Service - Schedule 300 (accounts billed after 1 May 2024)"
+url = "https://www.nwascopud.org/wp-content/uploads/Tariff-Rate-Schedule-effective-January-1st-and-May-1st-2024-12.05.23.pdf"
+licence = "Public rate schedule"
+citation = "Northern Wasco County People's Utility District, Tariff Rates effective January 1, 2024, and May 1, 2024 (revised 5 Dec 2023), Primary Service - Schedule 300: 'Energy Charge: $0.03780 per kWh'; 'Effective: On all accounts billed after May 1, 2024' (PDF page 12)"
+currency = "USD"
+rate_per_kwh = 0.03780   # flat: no time-of-use periods
+note = "No time-of-use periods, so moving work between hours changes no energy price here: shifting can still save cooling energy and water, not price. Demand charge ($7.00/kW) and facilities charge ($750 per metering point per month) excluded (D13). Scanned PDF read on 2026-12-17 (SHA-256 b32026b6ddd1afe85776ac704af7379a5a9393e723fe7852a5a84a558845daa6). Replaces the 2013 URDB entry 539fb7f0ec4f024bc1dc11c7 ($0.0341/kWh)."
 
 [sites.carbon]
 kind = "eia930"
