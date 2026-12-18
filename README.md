@@ -10,7 +10,9 @@ Removing that heat requires additional electricity and, in many cases, water.
 
 That's what we are building with HeatShift.
 
-> 🚧 **Project Status:** Under development. The simulation engine is built and under review. GPU measurements and performance benchmarking are pending.
+> 🚧 **Project Status:** Under development. The data pipeline, the GPU profiling tool and the simulation engine are built; the engine is under review. GPU measurements and benchmarking are pending.
+>
+> Every result is **simulated**. Until real GPU measurements exist, results use a **placeholder** GPU profile and say so. Every number in this README is written by a script, never typed by hand.
 
 ---
 
@@ -55,12 +57,12 @@ That's the idea behind **HeatShift**.
 
 | Factor | Traditional Approach | HeatShift |
 |--------|---------------------|-----------|
-| AI task execution | Run immediately | Run based on urgency |
-| GPU power | Full power | Adjust based on workload |
-| Weather | Ignored | Considered |
+| AI task execution | Run immediately | Urgent tasks now; flexible tasks planned before their deadline |
+| GPU power | Full power | Chosen every hour, together with timing |
+| Weather and cooling | Ignored by the scheduler | Turned into an hourly cooling cost |
 | Electricity prices | Ignored | Considered |
-| Carbon emissions | Ignored | Considered |
-| Cooling requirements | Ignored by scheduler | Considered |
+| Water use | Ignored | Considered, weighted by local water scarcity |
+| Carbon emissions | Ignored | Always reported; steers the plan when a carbon price is set |
 | Deadlines | Process tasks as they arrive | Plan around deadlines |
 
 *The traditional approach represents our experimental baseline.*
@@ -84,7 +86,7 @@ HeatShift separates AI tasks into two categories.
 | Real-time AI assistants | Bulk document processing |
 | Live translation | Overnight data analysis |
 
-Immediate tasks are processed right away.
+Immediate tasks are processed right away and must meet response-time targets.
 
 Flexible tasks can be scheduled during more favorable hours, as long as they finish before their deadlines.
 
@@ -98,40 +100,52 @@ HeatShift considers the amount of work, available time and GPU performance to ch
 
 **The key idea is to make scheduling and power decisions together.**
 
+### How does HeatShift know which hours are better?
+
+It gives every hour a price. A cooling model takes the hour's outside temperature and humidity and works out how much cooling electricity and water each kWh of computing needs in that hour:
+
+- On a cool night, outside air cools the servers almost for free.
+- On a hot afternoon, evaporative coolers use water and a chiller (a large air conditioner) has to run.
+- In humid air, outside air cannot be used and the chiller does all the work.
+
+Adding electricity prices, water prices (weighted by how scarce water is locally) and, in a what-if scenario, a price on carbon gives the cost of computing in every hour. The planner then picks the timing and power settings with the lowest total cost that still meet every deadline and keep spare capacity for traffic peaks.
+
 ---
 
 ## 4. How HeatShift Works
 
 ```mermaid
 flowchart TD
-    A["AI Task Arrives"] --> B{"Does it need an immediate response?"}
+    A["AI request arrives"] --> B{"Is someone waiting<br/>for the answer?"}
 
-    B -->|Yes| C["Prioritize immediate execution"]
-    B -->|No| D["Check available time and deadline"]
+    B -->|Yes| C["Urgent: runs now,<br/>within response-time targets"]
+    B -->|No| D["Flexible: can wait<br/>until its deadline"]
 
     C --> E["HeatShift Planner"]
     D --> E
 
-    F["Weather and Temperature"] --> E
-    G["Electricity Prices"] --> E
-    H["Carbon Emissions"] --> E
-    I["GPU Performance"] --> E
-    J["Cooling and Water Requirements"] --> E
+    F["Weather"] --> J["Cooling model:<br/>cooling energy and water per kWh"]
+    J --> E
+    G["Electricity and water prices"] --> E
+    H["Grid carbon<br/>(when a carbon<br/>price is set)"] --> E
+    I["GPU speed and power<br/>at each power limit"] --> E
 
-    E --> K["Choose Execution Time"]
-    E --> L["Choose GPU Power Limit"]
+    E --> K["Choose when<br/>flexible work runs"]
+    E --> L["Choose GPU power limit each hour"]
 
-    K --> M["Simulate AI Task Execution"]
+    K --> M["Simulate the data center<br/>in 5-minute steps"]
     L --> M
 
     M --> N["Measure Results"]
 
     N --> O["Energy Consumption"]
-    N --> P["Electricity and Cooling Cost"]
+    N --> P["Electricity and Water Cost"]
     N --> Q["Water Consumption"]
     N --> R["Carbon Emissions"]
-    N --> S["Response Time and Deadlines"]
+    N --> S["Response Times and Deadlines"]
 ```
+
+*In this simulation, the public traffic data does not say which requests are flexible, so a documented rule marks them.*
 
 ---
 
@@ -142,10 +156,10 @@ flowchart TD
 We collect information from publicly available sources.
 
 - AI workload and request patterns
-- Outside temperature and weather conditions
+- Outside temperature and humidity
 - Electricity prices
 - Carbon emissions from electricity generation
-- Water prices and availability
+- Water prices and local water scarcity
 - GPU power and performance characteristics
 
 ### Step 2 — Understand the AI Workload
@@ -164,7 +178,7 @@ HeatShift evaluates different possibilities.
 - Can we reduce GPU power?
 - Can we still complete the task before its deadline?
 
-The planner chooses a schedule and power setting based on these conditions.
+The planner is a linear program, a standard optimisation method. It finds the schedule and power settings with the lowest total cost while meeting every deadline and response-time limit.
 
 ### Step 4 — Simulate the Data Center
 
@@ -178,7 +192,7 @@ We compare different approaches to understand whether HeatShift can reduce resou
 
 ---
 
-## 6. What Makes HeatShift Different?
+## 6. Why Decide Power and Timing Together?
 
 Reducing GPU power and changing execution time are two common ways to manage energy consumption.
 
@@ -191,27 +205,7 @@ For example, imagine a report that must be completed by 6 AM.
 - The GPU now takes longer to complete the report.
 - The report misses its deadline.
 
-HeatShift considers both decisions together to avoid this situation.
-
-```mermaid
-flowchart TD
-    A["AI Workload"] --> B["Analyze Available Time"]
-    A --> C["Analyze GPU Performance"]
-    A --> D["Analyze Environmental Conditions"]
-
-    B --> E["HeatShift Planner"]
-    C --> E
-    D --> E
-
-    E --> F["Select Schedule and Power"]
-
-    F --> G{"Can the task finish on time?"}
-
-    G -->|No| E
-    G -->|Yes| H["Use Selected Plan"]
-
-    H --> I["Evaluate Cost and Resource Usage"]
-```
+HeatShift makes both decisions in one plan, with every deadline as a fixed rule. The "combined separately" approach in our evaluation (section 10) tests exactly this situation.
 
 ---
 
@@ -225,7 +219,7 @@ The main goal of HeatShift is to explore whether AI infrastructure can operate m
 | 🌡️ Reduce cooling requirements | Move flexible workloads to cooler hours |
 | 💧 Reduce water consumption | Reduce the need for water-based cooling |
 | 💰 Reduce operating costs | Take advantage of lower electricity prices |
-| 🌍 Reduce carbon emissions | Schedule work during cleaner electricity periods |
+| 🌍 Reduce carbon emissions | Schedule work during cleaner electricity periods (when a carbon price is set) |
 | 🚀 Maintain performance | Keep AI responses fast |
 | ⏰ Meet deadlines | Complete flexible tasks on time |
 
@@ -239,13 +233,15 @@ HeatShift uses publicly available datasets to create realistic simulation condit
 
 | Data | Source | Purpose |
 |------|--------|---------|
-| AI requests | BurstGPT | Understand AI usage patterns |
-| AI workloads | Azure LLM Inference Trace 2023 | Understand real-world AI workloads |
-| Weather | Open-Meteo | Estimate cooling requirements |
-| Electricity prices | OpenEI and utility tariffs | Calculate electricity costs |
-| Electricity grid data | EIA-930 | Estimate carbon emissions |
+| AI requests | BurstGPT | Real AI traffic patterns over one week |
+| Weather | Open-Meteo (ERA5) | Estimate cooling requirements |
+| Electricity prices | Utility rate schedules, OpenEI | Calculate electricity costs |
+| Electricity grid data | EIA-930 (US sites); published grid emission factor (Singapore) | Estimate carbon emissions |
+| Water prices | Local utilities | Calculate water costs |
 | Water stress | WRI Aqueduct | Understand local water scarcity |
-| GPU performance | NVIDIA A100 profiling | Measure power consumption and processing speed |
+| GPU performance | NVIDIA A100 profiling (pending); placeholder estimates for now | Power consumption and processing speed |
+
+We simulate three sites with different climates over the same week (15–21 July 2024): **Phoenix** (hot, dry), **The Dalles, Oregon** (mild) and **Singapore** (hot, humid).
 
 More information is available in [Data Documentation](data/README.md).
 
@@ -283,33 +279,59 @@ We will compare five different approaches using the same AI workloads and enviro
 | Combined Separately | Adjust power and scheduling independently |
 | **HeatShift** | Optimize power and scheduling together |
 
+HeatShift against the baseline shows the total saving. HeatShift against "combined separately" shows whether deciding both together matters.
+
 ### Evaluation Metrics
 
 We will measure the following factors.
 
-- Total electricity consumption (kWh)
-- Electricity and cooling costs
+- Total facility energy per million AI output tokens (computing + cooling + power losses)
+- Cooling energy on its own
 - Water consumption
-- Carbon emissions
-- GPU performance
-- AI response time
-- Number of missed deadlines
+- Cost: the electricity and water bill
+- Carbon emissions, as a range (any claim uses the less favourable end)
+- Peak power
+- Share of urgent requests that missed their response-time target
+- Share of flexible work that finished after its deadline
+
+A saving only counts if the service holds.
+
+We will run every approach for 3 sites × 3 load levels × 2 shares of flexible work (30% and 55%), plus runs with other assumptions: other GPU power curves, another water-scarcity score for Singapore, a carbon price, and a dry cooler that uses no water.
 
 ---
 
-## 11. Results
+## 11. How Do We Know the Answers Are Right?
+
+A simulator can produce any number, so HeatShift relies on checks that do not depend on which approach wins.
+
+1. **Automated rule checks.**
+   - No work is created or lost: served + still waiting = arrived.
+   - GPUs are never more than 100% busy.
+   - Energy adds up every hour: facility = computing + cooling + power losses.
+   - The baseline really runs at full power.
+   - Cooling physics: cool, dry air cools for free with no water; humid air needs the chiller; the dry cooler never uses water.
+   - Formulas reproduce published reference values (wet-bulb temperature against NCAR's worked example; chiller efficiency against the US federal (FEMP) minimum).
+
+   They run on small synthetic cases on every push (GitHub Actions), and on the real data for all three sites wherever the data has been downloaded.
+2. **Comparison with published figures.** The cooling model's PUE and WUE are set next to the figures Google, Meta, Microsoft and Lawrence Berkeley National Laboratory publish ([method, section 9](docs/method.md#9-sanity-check-against-published-figures)). Differences are expected and explained there: one hot summer week, not a yearly average across a fleet.
+3. **Every input has a source.** Each parameter in [config/](config/) cites where it comes from or is marked as an assumption. Decisions are logged in [docs/decisions.md](docs/decisions.md).
+4. **Honest labels.** Every result is flagged as simulated, and results that rest on the placeholder GPU profile or on assumed task flexibility say so in tables, charts and the dashboard.
+5. **No hand-typed results.** Numbers in this README, the report and the charts are written by scripts.
+6. **Realistic forecasts (planned).** So far the planner knows the coming traffic and weather exactly. A later phase measures how much of the saving survives real forecasts.
+
+---
+
+## 12. Results
 
 <!-- RESULTS:START (generated by `make benchmark`; do not edit by hand) -->
 
-Benchmarking has not been completed yet.
-
-Results will be published after running the experiments and validating the GPU measurements.
+Benchmarking has not been run yet. The benchmark writes its results here, and results that rest on the placeholder GPU profile are labelled as such.
 
 <!-- RESULTS:END -->
 
 ---
 
-## 12. Technology Stack
+## 13. Technology Stack
 
 | Technology | Purpose |
 |------------|---------|
@@ -317,46 +339,78 @@ Results will be published after running the experiments and validating the GPU m
 | DuckDB | Data storage and analysis |
 | Parquet | Efficient data storage |
 | CVXPY | Mathematical optimization |
-| HiGHS | Finding efficient execution plans |
-| vLLM | Running AI models |
-| NVIDIA A100 | GPU performance testing |
-| LightGBM | Forecasting |
+| HiGHS | Solver for the linear program |
+| vLLM | Serving the AI model during GPU profiling |
+| NVIDIA A100 | GPU performance testing (pending) |
+| LightGBM | Forecasting (planned) |
 | FastAPI | Backend API (planned) |
 | React | User interface (planned) |
 | TypeScript | Frontend development (planned) |
 
 ---
 
-## 13. Project Architecture
+## 14. Project Architecture
 
 ```mermaid
-flowchart TD
-    A["Public Data Sources"] --> B["Data Collection"]
-    B --> C["Data Cleaning and Validation"]
-    C --> D["DuckDB Database"]
+flowchart TB
+    subgraph inputs["Real public data"]
+        trace["AI request trace<br/>BurstGPT, one week"]
+        profile["GPU profile<br/>speed and watts<br/>per power cap<br/>(placeholder for now)"]
+        weather["Hourly weather<br/>temperature,<br/>humidity"]
+        prices["Prices and carbon<br/>electricity, water,<br/>grid carbon"]
+    end
 
-    D --> E["AI Workload Model"]
-    D --> F["Weather and Cooling Model"]
-    D --> G["Electricity and Carbon Model"]
+    subgraph models["Models"]
+        workload["Workload<br/>urgent and<br/>flexible work"]
+        gpu["GPU and<br/>server model"]
+        cooling["Cooling model<br/>cooling energy and<br/>water per kWh"]
+        cost["Hourly cost<br/>of 1 kWh<br/>of computing"]
+    end
 
-    H["GPU Performance Testing"] --> I["GPU Model"]
+    planner["Planner<br/>linear program:<br/>power caps and timing"]
+    sim["Simulator<br/>5-minute steps"]
+    metrics["Metrics<br/>energy, water,<br/>cost, carbon,<br/>service quality"]
+    report["Report and<br/>dashboard"]
 
-    E --> J["HeatShift Planner"]
-    F --> J
-    G --> J
-    I --> J
+    trace --> workload
+    profile --> gpu
+    weather --> cooling
+    cooling --> cost
+    prices --> cost
+    workload --> planner
+    gpu --> planner
+    cost --> planner
+    planner -->|"5 policies,<br/>same inputs"| sim
+    sim --> metrics
+    cooling -->|"hourly<br/>PUE, WUE"| metrics
+    metrics --> report
 
-    J --> K["Simulation Engine"]
-
-    K --> L["Performance Evaluation"]
-    L --> M["Reports and Charts"]
-
-    M --> N["Dashboard - Planned"]
+    classDef data fill:#eef2f7,stroke:#8a9bb0,color:#1b1b1b
+    classDef model fill:#e6f2e7,stroke:#6f9a70,color:#1b1b1b
+    classDef core fill:#fdebcf,stroke:#c98a2b,color:#1b1b1b
+    classDef out fill:#efe6f6,stroke:#8f6fab,color:#1b1b1b
+    class trace,profile,weather,prices data
+    class workload,gpu,cooling,cost model
+    class planner,sim core
+    class metrics,report out
+    style inputs fill:#f7f8fa,stroke:#c3ccd6,color:#1b1b1b
+    style models fill:#f7f9f7,stroke:#b9cdb9,color:#1b1b1b
 ```
+
+| Part | What it does | Code |
+| --- | --- | --- |
+| Workload | Takes a week of real AI traffic, marks part of it as flexible, and scales it to a 64-GPU cluster | [workload.py](src/heatshift/engine/workload.py) |
+| GPU model | For each power cap: how fast a GPU works and how many watts its server draws | [gpu.py](src/heatshift/engine/gpu.py), [profiler/](src/heatshift/profiler/) |
+| Cooling model | From outside air: which cooling runs (outside air, evaporation, chiller), and the cooling energy and water per kWh | [cooling.py](src/heatshift/engine/cooling.py) |
+| Planner | Chooses power caps and timing per hour at the lowest cost, within deadlines and response-time limits | [planner.py](src/heatshift/engine/planner.py) |
+| Simulator | Runs the plan in 5-minute steps: serves the traffic, adds up energy, records missed response times and late work | [simulator.py](src/heatshift/engine/simulator.py) |
+| Metrics | Energy, water, cost and carbon per token; peak power; service quality | [metrics.py](src/heatshift/engine/metrics.py) |
+
+<!-- Dashboard screenshots go here once the UI exists. -->
 
 ---
 
-## 14. Project Roadmap
+## 15. Project Roadmap
 
 | Phase | Description | Status |
 |-------|-------------|--------|
@@ -371,76 +425,6 @@ flowchart TD
 
 ---
 
-## 15. Getting Started
-
-### Prerequisites
-
-- Python 3.11+
-- [uv](https://docs.astral.sh/uv/)
-- OpenMP runtime
-
-### Install Dependencies
-
-For macOS:
-
-```bash
-brew install libomp
-```
-
-For Ubuntu or Debian:
-
-```bash
-sudo apt-get install libgomp1
-```
-
-### Set Up the Project
-
-```bash
-make install
-make test
-make lint
-```
-
-### Configure Environment Variables
-
-```bash
-cp .env.example .env
-```
-
-Add your OpenEI and EIA API keys to the `.env` file.
-
-### Download and Process Data
-
-```bash
-make data
-```
-
-### Run a Simulation
-
-```bash
-uv run python -m heatshift.engine --site phoenix --load 0.8 --batch-share 0.30
-```
-
-This example simulates a data center in Phoenix with an 80% load setting and a 30% flexible workload share.
-
-To explore more options:
-
-```bash
-uv run python -m heatshift.engine --help
-```
-
-### GPU Profiling
-
-On a supported GPU machine:
-
-```bash
-make profile
-```
-
-Refer to the [GPU Profiling Guide](docs/profiling.md) for detailed instructions.
-
----
-
 ## 16. Project Structure
 
 ```text
@@ -452,7 +436,7 @@ HeatShift/
 │   ├── experiments/     # Benchmarking
 │   ├── forecasting/     # Future workload predictions
 │   └── api/             # Backend API
-├── config/              # Configuration settings
+├── config/              # Configuration settings, each value with its source
 ├── data/                # Datasets
 ├── docs/                # Documentation
 ├── notebooks/           # Data analysis and visualization
@@ -470,16 +454,31 @@ HeatShift/
 - GPU performance measurements are pending.
 - The cooling model simplifies real-world cooling systems.
 - Flexible AI tasks are identified using assumptions.
+- The planner currently knows future traffic and weather exactly (forecasts come later).
 - Real-world performance may vary across hardware, locations and workloads.
 - Energy, cost and environmental savings have yet to be validated.
 
-Read more in [Limitations](docs/limitations.md).
+Read more in [Limitations](docs/limitations.md) and the full [Method](docs/method.md).
 
 ---
 
-## 18. Research and References
+## 18. Terms Used
 
-HeatShift builds upon existing research in energy-efficient AI and sustainable computing.
+| Term | Meaning |
+|------|---------|
+| Token | A word or part of a word; AI models read and write text in tokens. |
+| Power cap / power limit | A limit on how many watts a GPU may draw. |
+| Urgent / flexible work | Requests a person is waiting for, versus bulk jobs with a deadline (24 hours here). |
+| Response-time targets | First token within 2 seconds, then at most 0.1 seconds per token (MLPerf Inference benchmark). |
+| PUE | Power usage effectiveness: total facility energy ÷ computing energy. 1.0 would mean no cooling or losses. |
+| WUE | Water usage effectiveness: litres of water per kWh of computing energy. |
+| Linear program | A standard optimisation method that finds the lowest-cost plan that satisfies all the rules. |
+
+---
+
+## 19. Research and References
+
+HeatShift builds upon existing research in energy-efficient AI and sustainable computing. It does not claim a new idea: it combines published ideas into one open, reproducible system.
 
 ### GPU Power Management
 
@@ -510,7 +509,7 @@ Complete research citations will be added during the final documentation phase.
 
 ---
 
-## 19. Future Vision
+## 20. Future Vision
 
 Imagine a future where AI data centers can automatically understand:
 
