@@ -3,6 +3,7 @@
 Environment overrides (used by tests and containers):
     HEATSHIFT_DATA_DIR    folder with raw/, processed/ and heatshift.duckdb (default: <repo>/data)
     HEATSHIFT_CONFIG_DIR  folder holding the TOML config files (default: <repo>/config)
+    HEATSHIFT_RESULTS_DIR folder with the committed results (default: <repo>/results)
 """
 
 from __future__ import annotations
@@ -15,6 +16,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def config_dir() -> Path:
     return Path(os.environ.get("HEATSHIFT_CONFIG_DIR", REPO_ROOT / "config"))
+
+
+def results_dir() -> Path:
+    return Path(os.environ.get("HEATSHIFT_RESULTS_DIR", REPO_ROOT / "results"))
 
 
 def data_dir() -> Path:

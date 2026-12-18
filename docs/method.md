@@ -44,8 +44,8 @@ hour is. So a policy can lower cooling in only two ways:
 - **Steps:** 5 minutes for the simulator (2304 steps); 1 hour for the planner and the cooling
   model.
 - **Accounting:** metrics count the work that *arrives* during the week (section 6).
-- **Forecasts:** the planner sees the true traffic and weather (perfect forecast). Phase 5 adds
-  forecasts.
+- **Forecasts:** sections 5–8 give the planner the true traffic and weather (perfect forecast).
+  Section 11 re-plans every hour with real forecasts.
 
 ## 2. Workload (`engine/workload.py`)
 
