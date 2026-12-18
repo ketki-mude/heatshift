@@ -351,3 +351,72 @@ in CI; the same rules run on the real inputs once `make data` has been run.
   planner's cost per IT kWh and the weighted cost are the same money; with no carbon price and
   no water stress the weighted cost equals the bill; results are labelled simulated and carry
   the GPU profile's provenance.
+
+## 11. Forecasts and rolling-horizon planning (`engine/rolling.py`, `forecasting/`)
+
+Sections 5–7 plan the whole week at once with a perfect forecast. Phase 5 (D55) asks how much
+of that saving survives when the planner knows only what it could have known at the time.
+
+**Rolling horizon.** At the start of every hour τ the planner solves the same linear program as
+section 5 (same variables, constraints, costs and penalties; a test checks that the two give the
+same optimum) over the window [τ, τ + 48 h), cut at the end of the horizon. The window is 48 h
+so that every batch cohort that has arrived, or arrives in the next 24 h, has its whole deadline
+window inside the plan (`config/forecast.toml`). The plan starts from the current state:
+
+- cohorts that have arrived but are not fully released, with their real size and the fraction
+  still unreleased; the cohort arriving now and the next 24 h of cohorts, with forecast sizes;
+- interactive demand, its busiest 5-minute step and the planning cost per IT kWh, all forecast;
+- work already released but not yet served, and work released late at its deadline, as a fixed
+  load on the first hour.
+
+Only hour τ's decisions are carried out, by the simulator (section 7) advanced one hour at a
+time with the real traffic and weather (`simulator.Stepper`; `simulate` is the same loop for a
+whole plan). Work the plan leaves late stays unreleased and starts at its deadline at the highest
+cap, as in section 7. The window LP is built directly for HiGHS (highspy) so that 192 solves per
+policy take about 3 s.
+
+- **Baseline** needs no plan (it serves everything on arrival at the highest cap), so every mode
+  uses the same baseline run.
+- **Caps only, timing only, HeatShift** each re-plan every hour on their own trajectory.
+- **Caps + timing (separate)** combines what the rolling caps-only and timing-only controllers
+  actually did (`policies.stack`, as in section 6): neither knows about the other.
+
+**What the planner is told** (`forecasting/site.py`, `forecasting/traffic.py`):
+
+| Input | Forecast | Source |
+| --- | --- | --- |
+| Temperature, humidity | Archived ECMWF IFS 0.25° forecasts, issued N days before the valid hour, N = min(7, ⌊(L + 12) / 24⌋ + 1) for a lead of L hours. The 12 h margin (ASSUMPTION) allows for a run being computed and published. | Open-Meteo Previous Runs API (`data/README.md`) |
+| Cooling, PUE, WUE | The cooling model of section 4 run on the forecast weather, air path chosen by cost on the forecast | `engine/cooling.py` |
+| Electricity price | Known from the tariff | tariff tables |
+| Grid carbon | Seasonal naive: the same hour on the latest day already observed, c[t − 24(⌊L/24⌋ + 1)] | EIA-930 |
+| Traffic (5 series) | LightGBM or seasonal naive (the same hour one week earlier) | BurstGPT history |
+
+The five traffic series are interactive prompt and output tokens, the busiest 5-minute step of
+interactive tokens, and batch prompt and output tokens of the cohort arriving in each hour.
+LightGBM (one model per series) is trained only on the trace's hours before the analysis week
+(29 May–14 July on the aligned calendar), cut into Monday–Sunday weeks and labelled with the same
+batch rule and share as the analysis week. Target: log1p of the hourly value. Features: hour of
+day and weekday of the target hour, lead, the same hour one and two weeks earlier, the same hour
+on the latest day already seen, the last observed hour, the mean of the last 24 h and of the same
+24 h a week earlier. Settings are fixed in `config/forecast.toml` and were not tuned on the
+analysis week. The trace is the same at every site, so the traffic forecast is too.
+
+**Modes reported** (`experiments/forecast_benchmark.py`, `make forecast`), at the default point
+of the benchmark and carbon prices $0 and $190/t:
+
+- *perfect*: one plan for the week, perfect forecast (the Phase 4 result);
+- *rolling_perfect*: re-planned every hour with a perfect forecast (isolates the window);
+- *rolling_lightgbm*, *rolling_seasonal_naive*: re-planned every hour with the real weather and
+  carbon forecasts above and that traffic model.
+
+"Kept" is the change against the baseline in that mode divided by the change with a perfect
+forecast and one plan for the week. Forecast accuracy is reported as WAPE (sum of absolute
+errors / sum of actual values) for traffic, carbon and the planning cost, and as mean absolute
+error for the weather against ERA5 (the weather the facility is simulated with).
+
+**What the tests check** (`tests/test_rolling.py`): the window LP equals the full planner on the
+same inputs; tokens are conserved and capacity holds under perfect and wrong forecasts; every
+cohort is fully released and never before it arrives; timing-only uses only the highest cap; the
+simulator refuses hours out of order or an unfinished result; a forecast never uses a weather run
+issued after the decision or a carbon or traffic value from the future; the forecast models run
+and return finite values. As elsewhere, no test checks which mode saves more.

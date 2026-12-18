@@ -317,7 +317,7 @@ A simulator can produce any number, so HeatShift relies on checks that do not de
 3. **Every input has a source.** Each parameter in [config/](config/) cites where it comes from or is marked as an assumption. Decisions are logged in [docs/decisions.md](docs/decisions.md).
 4. **Honest labels.** Every result is flagged as simulated, and results that rest on the placeholder GPU profile or on assumed task flexibility say so in tables, charts and the dashboard.
 5. **No hand-typed results.** Numbers in this README, the report and the charts are written by scripts.
-6. **Realistic forecasts (planned).** So far the planner knows the coming traffic and weather exactly. A later phase measures how much of the saving survives real forecasts.
+6. **Realistic forecasts.** The main results let the planner know the coming traffic and weather exactly. A second run re-plans every hour with only what it could have known: archived day-ahead weather forecasts, a traffic forecast and yesterday's grid carbon. The results report how much of the saving survives, and what it costs in latency ([results](RESULTS.md#forecasts)).
 
 ---
 
@@ -342,6 +342,7 @@ HeatShift (power and timing planned together) against running everything at full
 - **Where the saving comes from.** Moving work in time alone keeps 0% to 5% of the energy saving; the rest comes from power caps, and so from the placeholder GPU curves.
 - **Service.** In the 97 runs where full power keeps up with demand, with HeatShift no urgent work missed its response-time target and no flexible work finished late (to two decimals). In 3 runs (Average utilisation 65% (brief's load basis)) the fleet is overloaded for every approach, the baseline included.
 - **Carbon.** With no carbon price (the default), timing alone **raises** carbon (high bound) at Phoenix, Arizona +1.1%, The Dalles, Oregon +2.7%: the hours that are cheapest to run in are not the cleanest there.
+- **Real forecasts.** Re-planned every hour with real day-ahead weather forecasts and a machine-learned traffic forecast, HeatShift keeps 97% to 98% of the energy saving, but 0.30% of urgent work then misses its response-time target.
 
 ![Change against the baseline](results/figures/savings_default.png)
 
@@ -362,7 +363,7 @@ All results, sensitivity runs and charts: [RESULTS.md](RESULTS.md).
 | HiGHS | Solver for the linear program |
 | vLLM | Serving the AI model during GPU profiling |
 | NVIDIA A100 | GPU performance testing (pending) |
-| LightGBM | Forecasting (planned) |
+| LightGBM | Traffic forecasting |
 | FastAPI | Backend API (planned) |
 | React | User interface (planned) |
 | TypeScript | Frontend development (planned) |
@@ -436,10 +437,10 @@ flowchart TB
 |-------|-------------|--------|
 | Phase 0 | Project setup | ✅ Completed |
 | Phase 1 | Data collection and processing | ✅ Completed |
-| Phase 2 | GPU performance profiling tool | 🟡 Built, testing pending |
-| Phase 3 | Simulation engine and planner | 🟡 Built, under review |
-| Phase 4 | Benchmarking and result visualization | ⏳ Planned |
-| Phase 5 | Forecasting and dynamic scheduling | ⏳ Planned |
+| Phase 2 | GPU performance profiling tool | 🟡 Built; GPU measurement pending |
+| Phase 3 | Simulation engine and planner | ✅ Completed |
+| Phase 4 | Benchmarking and result visualization | ✅ Completed |
+| Phase 5 | Forecasting and dynamic scheduling | ✅ Completed |
 | Phase 6 | Backend API and interactive dashboard | ⏳ Planned |
 | Phase 7 | Final documentation and packaging | ⏳ Planned |
 
@@ -452,7 +453,7 @@ flowchart TB
 - GPU performance measurements are pending.
 - The cooling model simplifies real-world cooling systems.
 - Flexible AI tasks are identified using assumptions.
-- The planner currently knows future traffic and weather exactly (forecasts come later).
+- The main results assume the planner knows the coming traffic and weather exactly. A separate run with real forecasts (see Results) shows how much survives; the planner keeps no extra headroom for forecast errors.
 - Real-world performance may vary across hardware, locations and workloads.
 - Energy, cost and environmental savings have yet to be validated.
 

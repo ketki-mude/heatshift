@@ -113,6 +113,13 @@ Chosen by the project owner when approving Phase 3.
 | D54 | Committed results | **Resolves the Phase 4 open question.** `results/summary.parquet`, `results/hourly.parquet` (grid and carbon sweep only), `results/meta.json` and `results/figures/` are committed (about 2 MB), so the report, the README, the API and the dashboard can be rebuilt and deployed without the API keys or the data pipeline. `make benchmark` regenerates them from the data; `make report` rebuilds the text and figures from them. `meta.json` keeps source URLs without their query strings. |
 | D55 | Forecasts (Phase 5) | **Revises the brief.** No weather model is trained. Weather forecasts are real archived day-ahead forecasts from Open-Meteo's Previous Runs API (ECMWF IFS 0.25°, `previous_dayN` = issued 24 x N hours before the valid time), for the same sites and week. Electricity prices are known from the tariff (no forecast). Traffic: LightGBM against a seasonal-naive baseline; carbon: seasonal-naive baseline. The planner re-plans every hour (rolling horizon), and the results report how much of the perfect-forecast saving survives. |
 
+## 2026-12-18: Phase 5 (forecasts)
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D56 | Rolling-horizon details | The planner re-plans at the start of every hour over a 48 h window (the 24 h batch deadline + 24 h, so every cohort known or arriving in the next 24 h has its whole deadline inside the plan) and carries out only that hour. Weather: the archived run issued N = min(7, floor((L + 12) / 24) + 1) days before the valid hour; the 12 h margin for computing and publishing a run is an ASSUMPTION. The baseline needs no plan, so every mode shares one baseline run. Caps + timing (separate) combines the executed plans of the rolling caps-only and timing-only controllers, each on its own trajectory, as in Phase 3. LightGBM settings are fixed in `config/forecast.toml` before any run and not tuned on the analysis week; the traffic forecast is the same at every site because the trace is. The simulator now advances one hour at a time (`Stepper`); the full-week `simulate` is the same loop and reproduces the committed Phase 4 results exactly. |
+| D57 | Forecast results committed | `results/forecast_summary.parquet`, `forecast_hourly.parquet` (default point) and `forecast_accuracy.parquet` are committed with the Phase 4 results (D54), so the report and the dashboard can show them without the data pipeline. `make forecast` regenerates them (needs `make data`). |
+
 ## Deviations from the brief
 
 - **D32:** The Dalles' electricity price comes from the utility's own 2024 rate schedule, not
@@ -126,6 +133,12 @@ Chosen by the project owner when approving Phase 3.
 
 ## Open
 
+- **Headroom for forecast error (Phase 5).** With real forecasts the planner keeps headroom
+  only for the forecast busiest step, and LightGBM on log1p under-predicts peaks, so some
+  interactive tokens miss the latency target (RESULTS.md, Forecasts). Options: a safety margin
+  on the forecast peak, a quantile (for example 90th percentile) peak forecast, or keeping the
+  highest cap when the forecast is uncertain. Not tuned, because the choice trades energy for
+  misses and changes the results; left for review.
 - **How measured profiles enter the `gpu_profile` table (decide when a run exists).**
   Proposal: `make data` adds the `gpu_profile.parquet` of each chosen run from
   `profiler_runs/`. The measured Qwen3-8B profile becomes the default (`is_default`) and the

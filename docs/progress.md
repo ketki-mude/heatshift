@@ -47,3 +47,37 @@ README block, both generated.
   profile may change the headline a lot.
 - Batch labels are synthetic.
 - All results assume a perfect forecast until Phase 5.
+
+## Phase 5: forecasts and rolling-horizon planning (2026-12-18)
+
+**Built**
+
+- `heatshift.ingestion.weather_forecast`: archived ECMWF IFS day-ahead forecasts from Open-Meteo's
+  Previous Runs API (lead 1–7 days, same sites and window), validated by `make data`. No weather
+  model is trained (D55).
+- `heatshift.engine.rolling`: the planner's LP over a 48 h window, built for HiGHS and tested
+  equal to the full planner; re-planned every hour from the current state. The simulator now
+  advances one hour at a time (`Stepper`); the Phase 4 results are reproduced exactly.
+- `heatshift.forecasting`: traffic (LightGBM against a seasonal-naive baseline, five series),
+  grid carbon (seasonal naive), weather lead-day rule and the planner's cost per IT kWh from
+  forecasts. Prices come from the tariff.
+- `heatshift.experiments.forecast_benchmark` (`make forecast`, about 30 s): four planning modes
+  at the default point and carbon prices $0 and $190/t; `forecast_report` adds the Forecasts
+  section and figure to RESULTS.md and one line to the README block.
+- Tests (`tests/test_rolling.py`): LP equivalence, conservation and capacity with perfect and
+  wrong forecasts, plan completeness, no forecast ever uses future data, the validator requires
+  every lead day the planner reads.
+
+**Assumptions**
+
+- 48 h window, re-planned hourly; a 12 h margin for a forecast run to be published (D56).
+- LightGBM settings fixed before any run, not tuned on the analysis week; trained on about seven
+  weeks of the trace with synthetic batch labels.
+- The forecast run covers the default point only; the Phase 4 grid stays perfect-forecast.
+
+**Provisional**
+
+- Everything Phase 4 lists (placeholder GPU curves, synthetic labels).
+- The planner keeps no headroom for forecast error, so real forecasts cause some latency misses
+  and let some policies save more energy than with a perfect forecast. A safety margin is an open
+  question in decisions.md, left for review because it trades energy against misses.

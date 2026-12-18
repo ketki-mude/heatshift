@@ -95,5 +95,21 @@ project is built; each item says where it applies.
 
 ## Forecasts
 
-- Results before Phase 5 assume a **perfect forecast** of traffic and weather. Phase 5 reports
-  how much of the saving survives realistic forecasts.
+- The Phase 4 benchmark and the sensitivity runs assume a **perfect forecast** of traffic,
+  weather and carbon. Only the default point is re-run with real forecasts (RESULTS.md,
+  Forecasts), so the grid's ranges are perfect-forecast ranges.
+- **No headroom for forecast error.** The rolling planner keeps latency headroom only for the
+  forecast busiest step. When traffic forecasts miss a peak, it runs at caps too low for the
+  traffic and some interactive tokens miss the latency target; with real forecasts some policies
+  therefore save *more* energy than with a perfect one. A safety margin is an open question
+  (decisions.md).
+- **Traffic history is short.** LightGBM is trained on about seven weeks of one trace, cut
+  into weeks with the analysis week's labels (synthetic, D42). The forecast is the same at every
+  site. A production system would have months of its own traffic.
+- **Carbon forecast is naive.** The same hour on the latest observed day; no grid operator
+  forecast is used. Singapore's carbon is an annual average, so its forecast is exact.
+- **Weather forecast vs reanalysis.** Forecasts (ECMWF IFS, 0.25°) are compared with ERA5
+  (0.25°), not with on-site measurements, and the publication margin (12 h) is an assumption.
+- **Prices are known in advance** from fixed tariffs. Under real-time pricing they would need a
+  forecast too.
+- The window (48 h) and the decision interval (1 h) are fixed choices, not tuned.
