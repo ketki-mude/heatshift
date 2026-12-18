@@ -22,10 +22,16 @@ Project decisions agreed during review. Newest decisions are added at the end.
 | D14 | Trace scaling | The request rate is scaled so average utilisation at full power hits the target (45%, 65%, 75%) on a 64-GPU cluster, one Qwen3-8B instance per GPU. |
 | D15 | Horizon | The planner looks 24 hours past the end of the week so deadlines can be met; metrics count only work that arrives during the week. |
 
+## 2026-12-17: Phase 0 review
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D16 | vLLM install | vLLM stays out of `uv.lock`. Putting it in the `profile` extra grew the lock from 53 to 223 packages (torch included) and its version pins held back core packages on every platform (numpy 2.5 -> 2.4). On the GPU machine, vLLM runs from the official `vllm/vllm-openai` Docker image at a pinned version tag. |
+| D17 | Load generation | The profiler must not need vLLM in our environment. Load comes either from vLLM's benchmark client run inside the vLLM container, or from a small httpx client in `heatshift.profiler`. Chosen in Phase 2. |
+| D18 | Power caps | Set with `nvidia-smi` on the host (needs root), not from inside the container. The profiler always restores the original power limit. |
+| D19 | System libraries | LightGBM's OpenMP runtime is installed explicitly: `brew install libomp` on macOS, `libgomp1` in CI on Ubuntu. |
+
 ## Open
 
-- **How vLLM is installed for profiling (decide before Phase 2).** Putting `vllm` in the
-  `profile` extra of `uv.lock` grows the lock from 53 to 223 packages (torch included) and its
-  version pins hold back core packages on every platform (e.g. numpy 2.5 -> 2.4). The
-  alternative is to install a pinned vLLM separately on the GPU machine (its own environment or
-  the official Docker image); the profiler talks to it over HTTP and records its version.
+- **Commit `results/summary.parquet`? (decide in Phase 4).** Leaning towards committing a small
+  summary file so the README charts are reproducible without rerunning the benchmark.

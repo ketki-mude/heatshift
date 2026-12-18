@@ -27,7 +27,8 @@ Repository = "https://github.com/ketki-mude/heatshift"
 
 [project.optional-dependencies]
 # GPU profiling: installed only on the rented GPU machine (Phase 2).
-# How vLLM itself is installed is an open decision: see docs/decisions.md.
+# vLLM is NOT installed here: it runs from the pinned vllm/vllm-openai Docker image
+# (docs/decisions.md, D16-D18).
 profile = [
     "nvidia-ml-py>=13.620.70",
 ]
