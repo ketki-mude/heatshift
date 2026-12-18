@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* Theme: the chart palette's light and dark steps (validated for colour-vision deficiency as an
+   adjacent set in the order joint, cap_only, shift_only, stacked; baseline is a grey reference).
+   Same mapping as the static figures (src/heatshift/experiments/figures.py). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --wash: rgba(11, 11, 11, 0.04);
+  --series-joint: #257de0;
+  --series-cap-only: #f47230;
+  --series-shift-only: #00b894;
+  --series-stacked: #f2a600;
+  --series-baseline: #666666;
+  --status-warning: #fbb315;
+  --focus: #257de0;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --wash: rgba(255, 255, 255, 0.06);
+  --series-joint: #338ced;
+  --series-cap-only: #e76624;
+  --series-shift-only: #00a888;
+  --series-stacked: #d28e05;
+  --series-baseline: #9c9c9c;
+  --status-warning: #fbb315;
+  --focus: #338ced;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-axis: var(--axis);
+  --color-border: var(--border);
+  --color-wash: var(--wash);
+  --color-warning: var(--status-warning);
+  --color-focus: var(--focus);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Recharts: keep the plot chrome recessive. */
+.recharts-cartesian-grid line {
+  stroke: var(--grid);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--axis);
+}
+.recharts-cartesian-axis-tick-value,
+.recharts-label {
+  fill: var(--ink-2);
+  font-size: 12px;
+}
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
