@@ -1,4 +1,5 @@
-"""Write the benchmark report from results/: figures, RESULTS.md and the README results block.
+"""Write the benchmark report from results/: figures, RESULTS.md, the README results block and
+the dashboard's static data (ui/public/data, D66).
 
 Every number and every claim in the text is computed here from results/*.parquet; sentences
 whose truth depends on the data are chosen by the data (CLAUDE.md honesty rules). Labels come
@@ -813,3 +814,7 @@ def build(results_dir: Path, repo_root: Path = REPO_ROOT) -> None:
     readme = repo_root / "README.md"
     block = readme_block(f, forecast_report.readme_line(ff))
     readme.write_text(replace_between_markers(readme.read_text(), block))
+    # The dashboard's static data: the API's responses over the same results (D66).
+    from heatshift.api import export
+
+    export.export(results_dir, repo_root / export.DATA_REL)

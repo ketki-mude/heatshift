@@ -3,7 +3,7 @@
 # so a stub can never be mistaken for a real run.
 
 .DEFAULT_GOAL := help
-.PHONY: help install test lint fmt check data profile benchmark forecast report api ui-install ui-check ui-build dev demo screenshots clean
+.PHONY: help install test lint fmt check data profile benchmark forecast report api ui-data ui-install ui-check ui-build dev demo screenshots clean
 
 UV ?= uv
 
@@ -30,17 +30,20 @@ data:  ## Download, clean and validate all data -> data/processed/*.parquet + da
 profile:  ## GPU power-cap x batch sweep on a GPU machine; ARGS="--model ... [--check-only]" (docs/profiling.md)
 	$(UV) run --extra profile python -m heatshift.profiler.run_profile $(ARGS)
 
-benchmark:  ## Run the benchmark grid -> results/, RESULTS.md, README results (needs make data)
+benchmark:  ## Run the benchmark grid -> results/, RESULTS.md, README results, ui/public/data (needs make data)
 	$(UV) run python -m heatshift.experiments.benchmark $(ARGS)
 
-forecast:  ## Re-plan hourly with real forecasts -> results/forecast_*, RESULTS.md (needs make data)
+forecast:  ## Re-plan hourly with real forecasts -> results/forecast_*, RESULTS.md, ui/public/data (needs make data)
 	$(UV) run python -m heatshift.experiments.forecast_benchmark $(ARGS)
 
-report:  ## Rebuild figures, RESULTS.md and the README results from results/ (no data needed)
+report:  ## Rebuild figures, RESULTS.md, README results and ui/public/data from results/ (no data needed)
 	$(UV) run python -m heatshift.experiments.benchmark --report-only
 
 api:  ## Serve the API on http://127.0.0.1:8000 (docs at /api/docs)
 	$(UV) run python -m heatshift.api $(ARGS)
+
+ui-data:  ## Export the dashboard's static data from results/ -> ui/public/data (committed; D66)
+	$(UV) run python -m heatshift.api.export $(ARGS)
 
 ui-install:  ## Install the dashboard's npm packages (exact versions from package-lock.json)
 	npm --prefix ui ci --no-audit --no-fund

@@ -215,6 +215,9 @@ def test_build_writes_every_output(tmp_path):
     assert readme.startswith("x\n") and readme.endswith("\ny\n")
     pngs = {p.name for p in (res / "figures").glob("*.png")}
     assert {"savings_default.png", "exponent_sweep.png", "carbon_price.png"} <= pngs
+    data = tmp_path / "ui" / "public" / "data"  # the dashboard's static data (D66)
+    assert (data / "meta.json").exists() and any((data / "hourly").iterdir())
+    assert not (data / "forecast.json").exists()  # no forecast results were copied
 
 
 def test_water_change_shows_the_absolute_rate():
